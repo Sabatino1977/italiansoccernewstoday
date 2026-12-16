@@ -34,6 +34,7 @@ jobs:
           git add index.html rss.xml sitemap.xml db/ news/ categories/ images/
           if ! git diff --cached --quiet; then
             git commit -m "Auto-sync latest Italian soccer news"
+            git pull --rebase origin main
             git push
           else
             echo "No new articles to commit."
