@@ -259,8 +259,12 @@ def sync_latest_news():
         headings = soup.find_all(["h1", "h2", "h3"])
         
         new_articles_count = 0
+        MAX_NEW_ARTICLES_PER_RUN = 10
         
         for h in headings:
+            if new_articles_count >= MAX_NEW_ARTICLES_PER_RUN:
+                print(f"Reached per-run limit ({MAX_NEW_ARTICLES_PER_RUN} new articles). Stopping sync.")
+                break
             # We want headings that contain article links
             link_tag = h.find("a")
             if not link_tag or not link_tag.get("href"):
