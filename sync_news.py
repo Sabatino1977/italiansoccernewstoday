@@ -580,10 +580,12 @@ def generate_homepage():
     )
 
     ticker_items_html = ""
-    for art in db[:10]:
+    ticker_dup_html = ""
+    for art in db[12:22]:
         badge_cls = "f1" if art["category_slug"] == "formula1" else ("wwe" if art["category_slug"] == "wwe" else "")
         ticker_items_html += f'<a href="news/{art["id"]}.html" class="ticker-item"><span class="ticker-badge {badge_cls}">{art["category"]}</span><span>{art["title"]}</span></a>'
-    ticker_html = f'<div class="ticker-container"><div class="loop-track"><div class="loop-inner">{ticker_items_html}</div><div class="loop-inner" aria-hidden="true">{ticker_items_html}</div></div></div>'
+        ticker_dup_html += f'<span class="ticker-item"><span class="ticker-badge {badge_cls}">{art["category"]}</span><span>{art["title"]}</span></span>'
+    ticker_html = f'<div class="ticker-container"><div class="loop-track"><div class="loop-inner">{ticker_items_html}</div><div class="loop-inner" aria-hidden="true">{ticker_dup_html}</div></div></div>'
 
     hero_og_img = f"https://italiansoccernewstoday.com/{hero['image_path']}"
 
