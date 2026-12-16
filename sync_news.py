@@ -211,42 +211,62 @@ def sync_latest_news():
     return rss_added > 0 or len(db) > 0
 
 def get_copyright_free_image(category_slug, post_id, title="", body=""):
-    """Selects the matching graphic from images/stock/ based on category and article content."""
-    text = f"{title} {body[:600]}".lower()
+    """Selects the matching graphic from images/stock/ based on category and primary team/topic in title."""
     if category_slug == "formula1":
         return "images/stock/formula_uno.webp"
     if category_slug == "wwe":
         return "images/stock/wwe_news.webp"
 
-    is_mercato = (category_slug == "transfer-market") or ("calciomercato" in title.lower()) or ("mercato" in title.lower())
-    if is_mercato:
-        if any(k in text for k in ["inter", "nerazzurr", "chivu", "marotta"]):
-            return "images/stock/calciomercato_inter.webp"
-        if any(k in text for k in ["juve", "juventus", "bianconer", "spalletti"]):
-            return "images/stock/calciomercato_juventus.webp"
-        if any(k in text for k in ["milan", "rossoner", "allegri", "conceicao"]):
-            return "images/stock/calciomercato_milan.webp"
-        if any(k in text for k in ["napoli", "partenope", "de laurentiis", "conte"]):
-            return "images/stock/calciomercato_Napoli.webp"
-        if any(k in text for k in ["roma", "gialloross", "trigoria"]):
-            return "images/stock/calciomercato_Roma.webp"
-        if any(k in text for k in ["atalanta", "bergam", "nerazzurri bergamaschi"]):
-            return "images/stock/calciomercato_Atalanta.webp"
-        return "images/stock/calciomercato_generale.webp"
+    t_low = title.lower()
+    is_mercato = (category_slug == "transfer-market") or bool(re.search(r"\b(calciomercato|mercato)\b", t_low))
 
-    if any(k in text for k in ["inter", "nerazzurr", "chivu", "marotta", "lautaro"]):
-        return "images/stock/Inter_news.webp"
-    if any(k in text for k in ["juve", "juventus", "bianconer", "spalletti", "yildiz"]):
-        return "images/stock/juventus_news.webp"
-    if any(k in text for k in ["milan", "rossoner", "allegri", "leao", "san siro"]):
-        return "images/stock/milan_news.webp"
-    if any(k in text for k in ["napoli", "de laurentiis", "conte", "partenope"]):
-        return "images/stock/napoli_news.webp"
-    if any(k in text for k in ["roma", "gialloross", "trigoria", "gasperini"]):
-        return "images/stock/roma_news.webp"
-    if any(k in text for k in ["atalanta", "bergam"]):
-        return "images/stock/atalanta_news.webp"
-    if any(k in text for k in ["serie a", "scudetto", "campionato", "classifica"]):
+    team_patterns = [
+        ("inter", r"\b(inter|nerazzurr[ioae]|chivu|marotta|lautaro|barella)\b"),
+        ("juventus", r"\b(juve|juventus|bianconer[ioae]|spalletti|yildiz|vlahovic)\b"),
+        ("milan", r"\b(milan|rossoner[ioae]|allegri|leao|camarda|conceicao)\b"),
+        ("napoli", r"\b(napoli|partenope[ioae]|de\s+laurentiis|beukema)\b"),
+        ("roma", r"\b(roma|gialloross[ioae]|trigoria|friedkin|gasperini)\b"),
+        ("atalanta", r"\b(atalanta|bergamasch[ioae]|bergamo)\b"),
+    ]
+
+    def find_primary_team(text_str):
+        best_team = None
+        best_pos = 10**9
+        for team, pat in team_patterns:
+            m = re.search(pat, text_str)
+            if m and m.start() < best_pos:
+                best_pos = m.start()
+                best_team = team
+        return best_team
+
+    # 1. Check title first (by earliest appearance), then clean body excerpt if no team in title
+    team = find_primary_team(t_low)
+    if not team and body:
+        clean_b = re.sub(r"<[^>]+>", " ", body).lower()[:250]
+        team = find_primary_team(clean_b)
+
+    if is_mercato:
+        mercato_map = {
+            "inter": "images/stock/calciomercato_inter.webp",
+            "juventus": "images/stock/calciomercato_juventus.webp",
+            "milan": "images/stock/calciomercato_milan.webp",
+            "napoli": "images/stock/calciomercato_Napoli.webp",
+            "roma": "images/stock/calciomercato_Roma.webp",
+            "atalanta": "images/stock/calciomercato_Atalanta.webp",
+        }
+        return mercato_map.get(team, "images/stock/calciomercato_generale.webp")
+
+    calcio_map = {
+        "inter": "images/stock/Inter_news.webp",
+        "juventus": "images/stock/juventus_news.webp",
+        "milan": "images/stock/milan_news.webp",
+        "napoli": "images/stock/napoli_news.webp",
+        "roma": "images/stock/roma_news.webp",
+        "atalanta": "images/stock/atalanta_news.webp",
+    }
+    if team in calcio_map:
+        return calcio_map[team]
+    if re.search(r"\b(serie\s*a|scudetto|campionato|classifica)\b", t_low):
         return "images/stock/serieA_news.webp"
     return "images/stock/calcio_news.webp"
 
