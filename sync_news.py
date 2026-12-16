@@ -267,7 +267,9 @@ def sync_latest_news():
             
             # Extract Author
             author_tag = parent.find("span", class_="author-name") if parent else None
-            author_name = author_tag.get_text().strip() if author_tag else "Barzacom Staff"
+            author_name = author_tag.get_text().strip() if author_tag else "Redazione"
+            if "barzacom" in author_name.lower():
+                author_name = "Redazione"
             
             # Extract Excerpt
             excerpt_tag = parent.find("p", class_=re.compile("paragraph-fonted|excerpt|desc")) if parent else None
@@ -939,7 +941,7 @@ def generate_category_pages():
             </div>
             """
             
-        cat_og_img = f"https://italiansoccernewstoday.com/{articles[0]['image_path']}" if articles else "https://italiansoccernewstoday.com/images/logo.jpg"
+        cat_og_img = f"https://italiansoccernewstoday.com/{articles[0]['image_path']}" if articles else "https://italiansoccernewstoday.com/images/logo.webp"
         cat_desc = f"Latest {cat_info['name']} news, transfer rumours and match updates from Italy, translated into English in real time."
 
         category_page_html = f"""<!DOCTYPE html>
