@@ -210,6 +210,12 @@ def sync_latest_news():
     rss_added = sync_rss_feeds(db, existing_urls, max_per_feed=8)
     return rss_added > 0 or len(db) > 0
 
+def is_transfer_article(title, excerpt=""):
+    """Returns True only if the article is genuinely about Calciomercato / transfers."""
+    txt = f"{title} {excerpt}".lower()
+    return bool(re.search(r"\b(calciomercato|mercato|cessione|cacciat|acquisto|acquisti|rinnovo|trattativa|trattative|offerta|prestito|clausola|sostituto|assalto|svincolat|ingaggio|contatti|trasferimento|valigia|addio|colpo)\b", txt))
+
+
 def get_copyright_free_image(category_slug, post_id, title="", body=""):
     """Selects the matching graphic from images/stock/ based on category and primary team/topic in title."""
     if category_slug == "formula1":
@@ -218,7 +224,7 @@ def get_copyright_free_image(category_slug, post_id, title="", body=""):
         return "images/stock/wwe_news.webp"
 
     t_low = title.lower()
-    is_mercato = (category_slug == "transfer-market") or bool(re.search(r"\b(calciomercato|mercato)\b", t_low))
+    is_mercato = is_transfer_article(title)
 
     team_patterns = [
         ("inter", r"\b(inter|nerazzurr[ioae]|chivu|marotta|lautaro|barella)\b"),
@@ -229,21 +235,13 @@ def get_copyright_free_image(category_slug, post_id, title="", body=""):
         ("atalanta", r"\b(atalanta|bergamasch[ioae]|bergamo)\b"),
     ]
 
-    def find_primary_team(text_str):
-        best_team = None
-        best_pos = 10**9
-        for team, pat in team_patterns:
-            m = re.search(pat, text_str)
-            if m and m.start() < best_pos:
-                best_pos = m.start()
-                best_team = team
-        return best_team
-
-    # 1. Check title first (by earliest appearance), then clean body excerpt if no team in title
-    team = find_primary_team(t_low)
-    if not team and body:
-        clean_b = re.sub(r"<[^>]+>", " ", body).lower()[:250]
-        team = find_primary_team(clean_b)
+    best_team = None
+    best_pos = 10**9
+    for team, pat in team_patterns:
+        m = re.search(pat, t_low)
+        if m and m.start() < best_pos:
+            best_pos = m.start()
+            best_team = team
 
     if is_mercato:
         mercato_map = {
@@ -254,7 +252,7 @@ def get_copyright_free_image(category_slug, post_id, title="", body=""):
             "roma": "images/stock/calciomercato_Roma.webp",
             "atalanta": "images/stock/calciomercato_Atalanta.webp",
         }
-        return mercato_map.get(team, "images/stock/calciomercato_generale.webp")
+        return mercato_map.get(best_team, "images/stock/calciomercato_generale.webp")
 
     calcio_map = {
         "inter": "images/stock/Inter_news.webp",
@@ -264,8 +262,8 @@ def get_copyright_free_image(category_slug, post_id, title="", body=""):
         "roma": "images/stock/roma_news.webp",
         "atalanta": "images/stock/atalanta_news.webp",
     }
-    if team in calcio_map:
-        return calcio_map[team]
+    if best_team in calcio_map:
+        return calcio_map[best_team]
     if re.search(r"\b(serie\s*a|scudetto|campionato|classifica)\b", t_low):
         return "images/stock/serieA_news.webp"
     return "images/stock/calcio_news.webp"
@@ -338,7 +336,14 @@ def sync_rss_feeds(db, existing_urls, max_per_feed=6):
                     body_html = clean_reworked_body([p.get_text(" ", strip=True) for p in b_soup.find_all("p")]) or f"<p>{excerpt_text or title}</p>"
 
                 art_id = hashlib.md5(art_url.encode("utf-8")).hexdigest()[:12]
-                local_img = get_copyright_free_image(feed["slug"], art_id, title, body_html)
+                cat_name, cat_slug = feed["category"], feed["slug"]
+                if cat_slug == "transfer-market" and not is_transfer_article(title, excerpt):
+                    cat_name, cat_slug = "Calcio", "italian-football"
+                if "proviene da" in excerpt.lower() or "l'articolo" in excerpt.lower():
+                    first_p = BeautifulSoup(body_html, "html.parser").find("p")
+                    if first_p:
+                        excerpt = first_p.get_text(" ", strip=True)[:200].strip()
+                local_img = get_copyright_free_image(cat_slug, art_id, title, body_html)
                 date_str = datetime.now().strftime("%d %b %Y, %H:%M")
 
                 new_item = {
@@ -349,8 +354,8 @@ def sync_rss_feeds(db, existing_urls, max_per_feed=6):
                     "author": "Redazione",
                     "author_avatar": "images/default-avatar.jpg",
                     "date": date_str,
-                    "category": feed["category"],
-                    "category_slug": feed["slug"],
+                    "category": cat_name,
+                    "category_slug": cat_slug,
                     "category_color_class": feed["color"],
                     "image_path": local_img,
                     "body_content": body_html,
