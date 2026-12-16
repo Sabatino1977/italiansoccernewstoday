@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- ===== PRIMARY SEO ===== -->
+    <title>{seo_title}</title>
+    <meta name="description" content="{meta_description}">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="{canonical_url}">
+
+    <!-- ===== OPEN GRAPH (Facebook, WhatsApp, LinkedIn) ===== -->
+    <meta property="og:type" content="article">
+    <meta property="og:title" content="{seo_title}">
+    <meta property="og:description" content="{meta_description}">
+    <meta property="og:image" content="{og_image_url}">
+    <meta property="og:url" content="{canonical_url}">
+    <meta property="og:site_name" content="Italian Soccer News Today">
+    <meta property="og:locale" content="en_US">
+    <meta property="article:published_time" content="{published_iso}">
+    <meta property="article:section" content="{category_name}">
+
+    <!-- ===== TWITTER / X CARDS ===== -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{seo_title}">
+    <meta name="twitter:description" content="{meta_description}">
+    <meta name="twitter:image" content="{og_image_url}">
+    <meta name="twitter:site" content="@ItalianSoccerEN">
+
+    <!-- ===== JSON-LD STRUCTURED DATA (Google Discover / News) ===== -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "NewsArticle",
+      "headline": "{title}",
+      "description": "{meta_description}",
+      "image": ["{og_image_url}"],
+      "datePublished": "{published_iso}",
+      "dateModified": "{published_iso}",
+      "author": {{"@type": "Person", "name": "{author_name}"}},
+      "publisher": {{
+        "@type": "Organization",
+        "name": "Italian Soccer News Today",
+        "logo": {{"@type": "ImageObject", "url": "https://italiansoccernewstoday.com/images/logo.jpg"}}
+      }},
+      "mainEntityOfPage": {{"@type": "WebPage", "@id": "{canonical_url}"}}
+    }
+    </script>
+
+    <!-- ===== ASSETS ===== -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+    <!-- ==========================================
+         HEADER & NAVIGATION
+         ========================================== -->
+    <!-- HEADER -->
+    <header class="main-header" style="padding-top: 20px; padding-bottom: 10px;">
+        <div class="container" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <!-- LOGO SX -->
+            <a href="../index.html" class="logo" style="display: flex; align-items: center; text-decoration: none; flex-shrink: 0;">
+                <img src="../images/logo.jpg" alt="Italian Soccer News Today" style="max-height: 70px; width: auto; object-fit: contain; border-radius: 5px;">
+            </a>
+            <!-- TITOLO CENTRO -->
+            <div style="text-align: center; flex: 1;">
+                <div style="font-size: 22px; font-weight: 800; color: var(--text-primary); text-transform: uppercase; letter-spacing: 1px; line-height: 1.1;">Italian Soccer News</div>
+                <div style="font-size: 20px; font-weight: 800; color: var(--accent-cyan); text-transform: uppercase; line-height: 1.1;">Today</div>
+                <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">by Barzacom.it</div>
+                <nav class="nav-menu" style="display: flex; gap: 15px; justify-content: center; flex-wrap: wrap; margin-top: 8px;">
+                    <a href="../index.html" class="nav-link">Home</a>
+                    <a href="../categories/inter.html" class="nav-link {active_inter}">Inter</a>
+                    <a href="../categories/milan.html" class="nav-link {active_milan}">Milan</a>
+                    <a href="../categories/juventus.html" class="nav-link {active_juventus}">Juventus</a>
+                    <a href="../categories/transfer-market.html" class="nav-link {active_calciomercato}">Transfer Market</a>
+                    <a href="../categories/italian-football.html" class="nav-link {active_calcio_italiano}">Italian Football</a>
+                    <a href="../categories/world-football.html" class="nav-link {active_calcio_estero}">World Football</a>
+                </nav>
+            </div>
+            <!-- PUBBLICITA' DX -->
+            <div style="flex-shrink: 0; width: 300px; text-align: right;">
+                <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1407325501734670" crossorigin="anonymous"></script>
+                <ins class="adsbygoogle" style="display:inline-block;width:300px;height:90px" data-ad-client="ca-pub-1407325501734670" data-ad-slot="5027066162"></ins>
+                <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+            </div>
+            <button class="mobile-toggle" id="menu-btn"><i class="fa-solid fa-bars"></i></button>
+        </div>
+    </header>
+    <!-- ==========================================
+         MAIN CONTENT & SIDEBAR
+         ========================================== -->
+    <main class="container">
+        <article class="article-header">
+            <div class="breadcrumbs">
+                <a href="../index.html">Home</a>
+                <i class="fa-solid fa-chevron-right" style="font-size: 10px;"></i>
+                <a href="../categories/{category_slug}.html">{category_name}</a>
+                <i class="fa-solid fa-chevron-right" style="font-size: 10px;"></i>
+                <span>News</span>
+            </div>
+            
+            <h1 class="article-title">{title}</h1>
+            
+            <div class="article-meta">
+                <div class="author-avatar">
+                    <img src="{author_avatar}" alt="{author_name}">
+                </div>
+                <div class="author-detail">
+                    <span class="author-name">{author_name}</span>
+                    <span class="article-date"><i class="fa-regular fa-clock" style="margin-right: 4px;"></i> {date}</span>
+                </div>
+                <div style="margin-left: auto;">
+                    <a href="../categories/{category_slug}.html" class="tag {category_color_class}">{category_name}</a>
+                </div>
+            </div>
+        </article>
+
+        <div class="main-layout">
+            <!-- Article Body -->
+            <section class="article-body">
+                <div class="article-main-image">
+                    <img src="../{image_path}" alt="{title}">
+                </div>
+                
+                <div class="article-body-content">
+                    {body_content}
+                </div>
+            </section>
+
+            <!-- Sidebar -->
+            <aside class="sidebar">
+                <div class="sidebar-widget">
+                    <h3 class="widget-title">Popular News</h3>
+                    <div class="popular-list">
+                        {popular_posts_sidebar}
+                    </div>
+                </div>
+
+                <div class="sidebar-widget" style="text-align: center; background: linear-gradient(135deg, rgba(157, 78, 221, 0.1) 0%, rgba(0, 245, 212, 0.05) 100%);">
+                    <i class="fa-solid fa-paper-plane" style="font-size: 32px; color: var(--accent-cyan); margin-bottom: 15px;"></i>
+                    <h3 class="widget-title" style="border: none; padding: 0; margin-bottom: 10px; display: inline-block;">Barzacom Telegram</h3>
+                    <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 15px;">Join our official channel for real-time soccer transfers and breaking updates!</p>
+                    <a href="https://t.me/barzacomofficial" target="_blank" class="tag cyan" style="align-self: center; display: inline-flex; align-items: center; gap: 8px;">
+                        <i class="fa-brands fa-telegram"></i> Join Channel
+                    </a>
+                </div>
+            </aside>
+        </div>
+    </main>
+
+    <!-- ==========================================
+         FOOTER
+         ========================================== -->
+    <footer class="main-footer">
+        <div class="container">
+            <div class="footer-grid">
+                <div class="footer-widget footer-about">
+                    <a href="../index.html" class="logo" style="margin-bottom: 15px; display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1;">
+                        <span style="font-size: 24px;">ItalianSoccerNews<span style="color: var(--accent-cyan);">Today</span></span>
+                        <span style="font-size: 11px; font-weight: 400; color: var(--text-muted); text-transform: lowercase; letter-spacing: 0.5px;">by barzacom.it</span>
+                    </a>
+                    <p>Live soccer transfers, league results, and match reviews direct from Italian sources. Translated instantly and automatically into English.</p>
+                </div>
+                <div class="footer-widget">
+                    <h3>Categories</h3>
+                    <ul class="footer-links">
+                        <li><a href="../categories/inter.html"><i class="fa-solid fa-chevron-right" style="font-size: 10px; margin-right: 8px; color: var(--accent-purple);"></i> Inter News</a></li>
+                        <li><a href="../categories/milan.html"><i class="fa-solid fa-chevron-right" style="font-size: 10px; margin-right: 8px; color: var(--accent-purple);"></i> Milan News</a></li>
+                        <li><a href="../categories/juventus.html"><i class="fa-solid fa-chevron-right" style="font-size: 10px; margin-right: 8px; color: var(--accent-purple);"></i> Juventus News</a></li>
+                        <li><a href="../categories/transfer-market.html"><i class="fa-solid fa-chevron-right" style="font-size: 10px; margin-right: 8px; color: var(--accent-purple);"></i> Transfer Market</a></li>
+                    </ul>
+                </div>
+                <div class="footer-widget">
+                    <h3>Follow Us</h3>
+                    <ul class="footer-links">
+                        <li><a href="#"><i class="fa-brands fa-x-twitter" style="margin-right: 8px; color: var(--accent-cyan);"></i> Twitter / X</a></li>
+                        <li><a href="#"><i class="fa-brands fa-facebook" style="margin-right: 8px; color: var(--accent-cyan);"></i> Facebook</a></li>
+                        <li><a href="#"><i class="fa-brands fa-instagram" style="margin-right: 8px; color: var(--accent-cyan);"></i> Instagram</a></li>
+                        <li><a href="https://t.me/barzacomofficial" target="_blank"><i class="fa-brands fa-telegram" style="margin-right: 8px; color: var(--accent-cyan);"></i> Telegram Channel</a></li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div class="footer-bottom">
+                <p>&copy; 2026 Barzacom English. Automatically translated and updated in real-time from <a href="https://barzacom.it" target="_blank" style="color: var(--accent-purple); font-weight: 600;">barzacom.it</a>.</p>
+                <div class="footer-socials">
+                    <a href="#"><i class="fa-brands fa-facebook-f"></i></a>
+                    <a href="#"><i class="fa-brands fa-twitter"></i></a>
+                    <a href="#"><i class="fa-brands fa-instagram"></i></a>
+                    <a href="https://t.me/barzacomofficial" target="_blank"><i class="fa-brands fa-telegram"></i></a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Search box functionality -->
+    <script>
+        document.getElementById('global-search').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                const query = encodeURIComponent(this.value.trim());
+                if (query) {
+                    window.location.href = '../index.html?search=' + query;
+                }
+            }
+        });
+    </script>
+</body>
+</html>

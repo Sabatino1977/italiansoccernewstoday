@@ -1,0 +1,1165 @@
+import os
+import json
+import re
+import requests
+import hashlib
+import time
+import xml.etree.ElementTree as ET
+import email.utils
+from bs4 import BeautifulSoup
+from deep_translator import GoogleTranslator
+from datetime import datetime
+
+# Global cache for translated strings to prevent redundant API calls
+TRANSLATION_CACHE = {}
+
+
+# ==========================================
+# CONFIGURATION & CONSTANTS
+# ==========================================
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.path.join(BASE_DIR, "db", "articles_db.json")
+NEWS_DIR = os.path.join(BASE_DIR, "news")
+CAT_DIR = os.path.join(BASE_DIR, "categories")
+IMAGES_DIR = os.path.join(BASE_DIR, "images", "posts")
+TEMPLATE_PATH = os.path.join(BASE_DIR, "templates", "article_template.html")
+
+# Create directories if they don't exist
+os.makedirs(os.path.join(BASE_DIR, "db"), exist_ok=True)
+os.makedirs(NEWS_DIR, exist_ok=True)
+os.makedirs(CAT_DIR, exist_ok=True)
+os.makedirs(IMAGES_DIR, exist_ok=True)
+
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+}
+
+# Translation mappings for categories
+CATEGORY_MAP = {
+    "inter": {"name": "Inter", "slug": "inter", "color": "purple"},
+    "milan": {"name": "Milan", "slug": "milan", "color": "cyan"},
+    "juventus": {"name": "Juventus", "slug": "juventus", "color": "purple"},
+    "calciomercato": {"name": "Transfer Market", "slug": "transfer-market", "color": "cyan"},
+    "calcio italiano": {"name": "Italian Football", "slug": "italian-football", "color": "purple"},
+    "calcio estero": {"name": "World Football", "slug": "world-football", "color": "cyan"},
+}
+
+def get_category_info(it_cat_name):
+    """Maps Italian category names to English slugs and display names."""
+    it_name_clean = it_cat_name.strip().lower()
+    for key, info in CATEGORY_MAP.items():
+        if key in it_name_clean:
+            return info
+    
+    # Fallback default translation
+    try:
+        en_name = GoogleTranslator(source="it", target="en").translate(it_cat_name)
+    except Exception:
+        en_name = it_cat_name
+    
+    slug = re.sub(r'[^a-z0-9]+', '-', en_name.lower()).strip('-')
+    return {"name": en_name, "slug": slug, "color": "cyan"}
+
+# ==========================================
+# DATABASE HELPER
+# ==========================================
+def load_db():
+    if os.path.exists(DB_PATH):
+        try:
+            with open(DB_PATH, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception as e:
+            print(f"Error reading database, creating new: {e}")
+            return []
+    return []
+
+def save_db(db):
+    try:
+        with open(DB_PATH, "w", encoding="utf-8") as f:
+            json.dump(db, f, indent=4, ensure_ascii=False)
+    except Exception as e:
+        print(f"Error saving database: {e}")
+
+# ==========================================
+# IMAGE DOWNLOADER
+# ==========================================
+def download_image(img_url, post_id):
+    """Downloads post image locally to prevent hotlinking/broken links."""
+    if not img_url:
+        return "images/default-post.jpg"
+    
+    try:
+        ext = "jpg"
+        if ".png" in img_url.lower():
+            ext = "png"
+        elif ".webp" in img_url.lower():
+            ext = "webp"
+            
+        local_filename = f"{post_id}.{ext}"
+        local_path = os.path.join(IMAGES_DIR, local_filename)
+        relative_path = f"images/posts/{local_filename}"
+        
+        # Check if already downloaded
+        if os.path.exists(local_path):
+            return relative_path
+            
+        print(f"Downloading image: {img_url} -> {relative_path}")
+        response = requests.get(img_url, headers=HEADERS, timeout=15)
+        if response.status_code == 200:
+            with open(local_path, "wb") as f:
+                f.write(response.content)
+            return relative_path
+    except Exception as e:
+        print(f"Failed to download image {img_url}: {e}")
+        
+    return "images/default-post.jpg"
+
+# ==========================================
+# TRANSLATION WRAPPER
+# ==========================================
+def safe_translate(text, source="it", target="en"):
+    """Wrapper around translator with fallback to avoid script failures."""
+    if not text or text.strip() == "":
+        return ""
+    text_clean = text.strip()
+    
+    # Check cache first to avoid redundant API calls
+    cache_key = f"{source}:{target}:{text_clean}"
+    if cache_key in TRANSLATION_CACHE:
+        return TRANSLATION_CACHE[cache_key]
+        
+    try:
+        # Sleep for 0.35 seconds before calling translator to prevent Google rate limits
+        time.sleep(0.35)
+        
+        if len(text_clean) > 4000:
+            # Chunk it if necessary, but articles usually aren't that huge per paragraph
+            chunks = [text_clean[i:i+3000] for i in range(0, len(text_clean), 3000)]
+            translated_chunks = []
+            for c in chunks:
+                res = GoogleTranslator(source=source, target=target).translate(c)
+                translated_chunks.append(res if res else c)
+                time.sleep(0.2)
+            result = " ".join(translated_chunks)
+        else:
+            res = GoogleTranslator(source=source, target=target).translate(text_clean)
+            result = res if res else text_clean
+            
+        TRANSLATION_CACHE[cache_key] = result
+        return result
+    except Exception as e:
+        print(f"Translation error for text '{text_clean[:50]}...': {e}")
+        return text_clean # Return original text on failure
+
+
+
+def translate_html_body(html_content):
+    """Translates the text contents of HTML paragraphs, maintaining tags like strong, a, etc."""
+    if not html_content:
+        return ""
+        
+    soup = BeautifulSoup(html_content, "html.parser")
+    
+    # Translate paragraphs
+    for p in soup.find_all("p"):
+        p_text = p.get_text().strip()
+        if p_text:
+            # Skip promotional Telegram messages
+            if "Telegram" in p_text or "clicca qui" in p_text or "entra nel nostro" in p_text:
+                p.decompose() # Remove the telegram pitch paragraphs from original site
+                continue
+                
+            # If paragraph contains links or formatting, we translate its inner text 
+            # while trying to keep it simple. Standard paragraph translation:
+            translated = safe_translate(p_text)
+            p.string = translated
+            
+    # Translate list items
+    for li in soup.find_all("li"):
+        li_text = li.get_text().strip()
+        if li_text:
+            translated = safe_translate(li_text)
+            li.string = translated
+            
+    # Clean up empty tags and inline advertisements/social elements
+    for script in soup.find_all("script"):
+        script.decompose()
+    for iframe in soup.find_all("iframe"):
+        iframe.decompose()
+        
+    # Inject Google Ads inside the article content
+    ad_html = """
+    <div style="margin: 25px 0; text-align: center; clear: both;">
+        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1407325501734670" crossorigin="anonymous"></script>
+        <ins class="adsbygoogle" style="display:block; text-align:center;" data-ad-layout="in-article" data-ad-format="fluid" data-ad-client="ca-pub-1407325501734670" data-ad-slot="5027066162"></ins>
+        <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+    </div>
+    """
+    paragraphs = soup.find_all("p")
+    if len(paragraphs) > 2:
+        paragraphs[1].insert_after(BeautifulSoup(ad_html, "html.parser"))
+    if len(paragraphs) > 5:
+        paragraphs[4].insert_after(BeautifulSoup(ad_html, "html.parser"))
+        
+    return str(soup)
+
+# ==========================================
+# SCRAPER ENGINE
+# ==========================================
+def scrape_article_detail(url):
+    """Fetches full article details and featured image from barzacom.it."""
+    print(f"Scraping detail: {url}")
+    try:
+        response = requests.get(url, headers=HEADERS, timeout=15)
+        if response.status_code != 200:
+            print(f"Failed to fetch detail: HTTP {response.status_code}")
+            return None, None
+            
+        soup = BeautifulSoup(response.text, "html.parser")
+        
+        # Extract high-quality og:image or fallback to twitter:image meta tags
+        meta_img = soup.find("meta", property="og:image") or soup.find("meta", attrs={"name": "twitter:image"})
+        detail_img_url = meta_img["content"] if meta_img and meta_img.get("content") else None
+        
+        # Extract body container
+        content_container = soup.find("div", class_="slyvi-the-single-news-content") or soup.find("div", class_="news-body-inner")
+        if not content_container:
+            print("Content body container not found! Falling back to scanning all paragraph texts.")
+            paragraphs = soup.find_all("p")
+            body_html = "\n".join([f"<p>{p.get_text()}</p>" for p in paragraphs if len(p.get_text().strip()) > 30])
+        else:
+            body_html = str(content_container)
+            
+        # Clean specific unnecessary advertising or widget wrappers from body
+        body_soup = BeautifulSoup(body_html, "html.parser")
+        for ad in body_soup.find_all(class_=re.compile("ad-|widget|banner|social")):
+            ad.decompose()
+        
+        return str(body_soup), detail_img_url
+    except Exception as e:
+        print(f"Error scraping detail page {url}: {e}")
+    return None, None
+
+def sync_latest_news():
+    """Checks homepage of barzacom.it for latest articles and processes new ones."""
+    print("Starting sync of latest news from barzacom.it...")
+    db = load_db()
+    
+    # Store existing URLs to check duplicates easily
+    existing_urls = {item["original_url"] for item in db}
+    
+    url = "https://www.barzacom.it/"
+    try:
+        response = requests.get(url, headers=HEADERS, timeout=15)
+        if response.status_code != 200:
+            print(f"Failed to fetch barzacom.it homepage: HTTP {response.status_code}")
+            return False
+            
+        soup = BeautifulSoup(response.text, "html.parser")
+        headings = soup.find_all(["h1", "h2", "h3"])
+        
+        new_articles_count = 0
+        
+        for h in headings:
+            # We want headings that contain article links
+            link_tag = h.find("a")
+            if not link_tag or not link_tag.get("href"):
+                continue
+                
+            article_url = link_tag["href"]
+            
+            # Ensure it is a valid article URL (contains '/news/')
+            if "/news/" not in article_url:
+                continue
+                
+            # Absolute URL check
+            if not article_url.startswith("http"):
+                article_url = "https://www.barzacom.it" + article_url
+                
+            if article_url in existing_urls:
+                continue # Already in database
+                
+            print(f"\n--- NEW ARTICLE DETECTED: {article_url} ---")
+            
+            # Find parent to extract metadata (Image, Category, Author, Description)
+            parent = h.parent
+            # If h is deep, traverse up to find article wrapper
+            for _ in range(3):
+                if parent and not (parent.name == "div" and any(cl in parent.get("class", []) for cl in ["col-md-6", "col-lg-4", "card", "home-numbered-left-col"])):
+                    parent = parent.parent
+                else:
+                    break
+            
+            if not parent:
+                parent = h.parent
+                
+            # Extract Image URL
+            img_tag = parent.find("img") if parent else None
+            img_url = img_tag.get("src") if img_tag else None
+            
+            # Extract Category (usually green uppercase text link)
+            cat_tag = parent.find("a", class_=re.compile("green|category|uppercase")) if parent else None
+            cat_name = cat_tag.get_text().strip() if cat_tag else "Calciomercato"
+            
+            # Extract Author
+            author_tag = parent.find("span", class_="author-name") if parent else None
+            author_name = author_tag.get_text().strip() if author_tag else "Barzacom Staff"
+            
+            # Extract Excerpt
+            excerpt_tag = parent.find("p", class_=re.compile("paragraph-fonted|excerpt|desc")) if parent else None
+            excerpt = excerpt_tag.get_text().strip() if excerpt_tag else ""
+            if excerpt.endswith("..."):
+                excerpt = excerpt[:-3]
+            
+            # Create a unique ID for the article
+            # Using MD5 of URL to get a clean short safe string
+            article_id = hashlib.md5(article_url.encode("utf-8")).hexdigest()[:12]
+            
+            # 1. Fetch full article detail and high-quality image in Italian
+            body_it_html, detail_img_url = scrape_article_detail(article_url)
+            if not body_it_html:
+                print("Failed to scrape article detail body, skipping.")
+                continue
+                
+            # Prefer the high-quality detail page image over the homepage thumbnail placeholder
+            final_img_url = detail_img_url if detail_img_url else img_url
+            
+            # 2. Download Image locally
+            local_image_path = download_image(final_img_url, article_id)
+            
+            # 3. Translate contents to English
+            print(f"Translating title and meta for: {h.get_text().strip()}")
+            en_title = safe_translate(h.get_text().strip())
+            en_excerpt = safe_translate(excerpt)
+            en_author = safe_translate(author_name)
+            
+            cat_info = get_category_info(cat_name)
+            
+            print("Translating full body content...")
+            en_body_html = translate_html_body(body_it_html)
+            
+            # Create date string
+            date_str = datetime.now().strftime("%d %b %Y, %H:%M")
+            
+            # Save new article record
+            new_item = {
+                "id": article_id,
+                "original_url": article_url,
+                "title": en_title,
+                "excerpt": en_excerpt,
+                "author": en_author,
+                "author_avatar": "images/default-avatar.jpg", # Placeholder avatar
+                "date": date_str,
+                "category": cat_info["name"],
+                "category_slug": cat_info["slug"],
+                "category_color_class": cat_info["color"],
+                "image_path": local_image_path,
+                "body_content": en_body_html
+            }
+            
+            # Prepend to database so newest is first
+            db.insert(0, new_item)
+            existing_urls.add(article_url)
+            new_articles_count += 1
+            
+            # Save immediately to prevent loss if script interrupted
+            save_db(db)
+            
+            # Limit API rate slightly to be polite
+            import time
+            time.sleep(2)
+            
+        print(f"\nSync complete. Added {new_articles_count} new articles.")
+        return new_articles_count > 0 or len(db) > 0 # Returns true if we have articles to build
+        
+    except Exception as e:
+        print(f"Error during news synchronization: {e}")
+        import traceback
+        traceback.print_exc()
+        
+    return False
+
+# ==========================================
+# STATIC SITE GENERATION ENGINE
+# ==========================================
+def compile_popular_sidebar(articles, count=5):
+    """Compiles the popular articles sidebar list html in English."""
+    sidebar_html = ""
+    # Take latest articles as popular ones
+    for art in articles[:count]:
+        sidebar_html += f"""
+        <div class="popular-item">
+            <div class="popular-img">
+                <img src="../{art['image_path']}" alt="{art['title']}">
+            </div>
+            <div class="popular-info">
+                <a href="../news/{art['id']}.html" class="popular-title">{art['title']}</a>
+                <span style="font-size: 11px; color: var(--text-muted);"><i class="fa-regular fa-clock"></i> {art['date'].split(',')[0]}</span>
+            </div>
+        </div>
+        """
+    return sidebar_html
+
+def compile_popular_sidebar_root(articles, count=5):
+    """Compiles popular sidebar list with root paths (for index.html)."""
+    sidebar_html = ""
+    for art in articles[:count]:
+        sidebar_html += f"""
+        <div class="popular-item">
+            <div class="popular-img">
+                <img src="{art['image_path']}" alt="{art['title']}">
+            </div>
+            <div class="popular-info">
+                <a href="news/{art['id']}.html" class="popular-title">{art['title']}</a>
+                <span style="font-size: 11px; color: var(--text-muted);"><i class="fa-regular fa-clock"></i> {art['date'].split(',')[0]}</span>
+            </div>
+        </div>
+        """
+    return sidebar_html
+
+def generate_article_pages():
+    """Generates news/{id}.html for all articles in the database."""
+    print("Generating individual article detail pages...")
+    db = load_db()
+    if not db:
+        print("No articles in database to generate pages.")
+        return
+        
+    if not os.path.exists(TEMPLATE_PATH):
+        print(f"Error: Template file not found at {TEMPLATE_PATH}")
+        return
+        
+    with open(TEMPLATE_PATH, "r", encoding="utf-8") as f:
+        template_content = f.read()
+        
+    sidebar_html = compile_popular_sidebar(db)
+    
+    for art in db:
+        article_path = os.path.join(NEWS_DIR, f"{art['id']}.html")
+        
+        # Populate template placeholders using robust string replacements
+        page_html = template_content
+        page_html = page_html.replace("{title}", art["title"])
+        page_html = page_html.replace("{category_name}", art["category"])
+        page_html = page_html.replace("{category_slug}", art["category_slug"])
+        page_html = page_html.replace("{category_color_class}", art["category_color_class"])
+        page_html = page_html.replace("{author_name}", art["author"])
+        
+        avatar = art["author_avatar"] if art.get("author_avatar") else "../images/default-avatar.jpg"
+        page_html = page_html.replace("{author_avatar}", avatar)
+        page_html = page_html.replace("{date}", art["date"])
+        page_html = page_html.replace("{image_path}", art["image_path"])
+
+        # ===== SEO PLACEHOLDERS =====
+        canonical_url = f"https://italiansoccernewstoday.com/news/{art['id']}.html"
+        # Meta description: excerpt, cleaned, max 155 chars
+        excerpt_clean = art.get("excerpt", "").strip()
+        if not excerpt_clean:
+            excerpt_clean = art["title"]
+        meta_description = (excerpt_clean[:152] + "...") if len(excerpt_clean) > 155 else excerpt_clean
+
+        # OG image: absolute URL
+        img_path = art.get("image_path", "images/default-post.jpg")
+        og_image_url = f"https://italiansoccernewstoday.com/{img_path}"
+
+        # ISO 8601 date for structured data
+        try:
+            dt_obj = datetime.strptime(art["date"], "%d %b %Y, %H:%M")
+            published_iso = dt_obj.strftime("%Y-%m-%dT%H:%M:%S+00:00")
+        except Exception:
+            published_iso = art["date"]
+
+        seo_title = f"{art['title']} - Italian Soccer News Today"
+
+        page_html = page_html.replace("{seo_title}", seo_title)
+        page_html = page_html.replace("{meta_description}", meta_description)
+        page_html = page_html.replace("{canonical_url}", canonical_url)
+        page_html = page_html.replace("{og_image_url}", og_image_url)
+        page_html = page_html.replace("{published_iso}", published_iso)
+        # ============================
+
+        # Inject Google Ads dynamically for rendering
+        final_body = art["body_content"]
+        if "adsbygoogle" not in final_body: # Avoid double injection if already present in DB
+            try:
+                b_soup = BeautifulSoup(final_body, "html.parser")
+                ad_html = """
+                <div style="margin: 25px 0; text-align: center; clear: both;">
+                    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1407325501734670" crossorigin="anonymous"></script>
+                    <ins class="adsbygoogle" style="display:block; text-align:center;" data-ad-layout="in-article" data-ad-format="fluid" data-ad-client="ca-pub-1407325501734670" data-ad-slot="5027066162"></ins>
+                    <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+                </div>
+                """
+                p_tags = b_soup.find_all("p")
+                if len(p_tags) > 2:
+                    p_tags[1].insert_after(BeautifulSoup(ad_html, "html.parser"))
+                if len(p_tags) > 5:
+                    p_tags[4].insert_after(BeautifulSoup(ad_html, "html.parser"))
+                final_body = str(b_soup)
+            except Exception as e:
+                print(f"Error injecting ads for article {art['id']}: {e}")
+                
+        page_html = page_html.replace("{body_content}", final_body)
+        page_html = page_html.replace("{popular_posts_sidebar}", sidebar_html)
+        
+        page_html = page_html.replace("{active_inter}", "active" if art["category_slug"] == "inter" else "")
+        page_html = page_html.replace("{active_milan}", "active" if art["category_slug"] == "milan" else "")
+        page_html = page_html.replace("{active_juventus}", "active" if art["category_slug"] == "juventus" else "")
+        page_html = page_html.replace("{active_calciomercato}", "active" if art["category_slug"] == "transfer-market" else "")
+        page_html = page_html.replace("{active_calcio_italiano}", "active" if art["category_slug"] == "italian-football" else "")
+        page_html = page_html.replace("{active_calcio_estero}", "active" if art["category_slug"] == "world-football" else "")
+        
+        with open(article_path, "w", encoding="utf-8") as f:
+            f.write(page_html)
+            
+    print(f"Generated {len(db)} article pages.")
+
+def generate_homepage():
+    """Compiles the homepage index.html with latest translated articles."""
+    print("Compiling homepage index.html...")
+    db = load_db()
+    if not db:
+        print("No articles in database to generate homepage.")
+        return
+        
+    # Latest article is the Featured Hero Article
+    hero = db[0]
+    grid_articles = db[1:25] # Show next 24 articles in the grid
+    
+    # Compile Hero Card HTML
+    hero_html = f"""
+    <div class="featured-card">
+        <div class="featured-img-wrapper">
+            <img src="{hero['image_path']}" alt="{hero['title']}">
+            <div class="featured-img-overlay"></div>
+        </div>
+        <div class="featured-content">
+            <a href="categories/{hero['category_slug']}.html" class="tag {hero['category_color_class']}">{hero['category']}</a>
+            <h1 class="featured-title"><a href="news/{hero['id']}.html">{hero['title']}</a></h1>
+            <p class="featured-excerpt">{hero['excerpt']}...</p>
+            <div class="meta-info">
+                <span class="meta-author">{hero['author']}</span>
+                <span class="separator"></span>
+                <span><i class="fa-regular fa-clock"></i> {hero['date']}</span>
+            </div>
+        </div>
+    </div>
+    """
+    
+    # Compile Grid Cards HTML
+    grid_html = ""
+    for idx, art in enumerate(grid_articles):
+        grid_html += f"""
+        <div class="post-card">
+            <div class="post-img-wrapper">
+                <a href="news/{art['id']}.html">
+                    <img src="{art['image_path']}" alt="{art['title']}" loading="lazy">
+                </a>
+            </div>
+            <div class="post-content">
+                <a href="categories/{art['category_slug']}.html" class="tag {art['category_color_class']}">{art['category']}</a>
+                <h3 class="post-title"><a href="news/{art['id']}.html">{art['title']}</a></h3>
+                <p class="post-excerpt">{art['excerpt']}...</p>
+                <div class="meta-info">
+                    <span class="meta-author">{art['author']}</span>
+                    <span class="separator"></span>
+                    <span style="font-size: 11px;"><i class="fa-regular fa-clock"></i> {art['date'].split(',')[0]}</span>
+                </div>
+            </div>
+        </div>
+        """
+        if (idx + 1) == 4 or (idx + 1) == 10:
+            grid_html += f"""
+            <div class="post-card" style="display: flex; justify-content: center; align-items: center; background: transparent; box-shadow: none; min-height: 250px;">
+                <div style="width: 100%;">
+                    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1407325501734670" crossorigin="anonymous"></script>
+                    <ins class="adsbygoogle" style="display:block" data-ad-format="fluid" data-ad-layout-key="-ig+e-x-3t+ad" data-ad-client="ca-pub-1407325501734670" data-ad-slot="7409686928"></ins>
+                    <script>(adsbygoogle = window.adsbygoogle || []).push({{}});</script>
+                </div>
+            </div>
+            """
+        
+    sidebar_html = compile_popular_sidebar_root(db)
+    
+    # Load core structure and merge
+    # Build homepage OG image from hero article
+    hero_og_img = f"https://italiansoccernewstoday.com/{hero['image_path']}"
+    hero_desc = hero.get('excerpt', 'Latest Italian soccer news, transfer market updates and match results translated into English in real time.').strip()
+    if len(hero_desc) > 155:
+        hero_desc = hero_desc[:152] + '...'
+
+    homepage_html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- ===== PRIMARY SEO ===== -->
+    <title>Italian Soccer News Today - Live Serie A & Transfer Market Updates in English</title>
+    <meta name="description" content="Live Italian soccer news, Serie A results, transfer market rumors and Calciomercato updates automatically translated into English from barzacom.it.">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://italiansoccernewstoday.com/">
+
+    <!-- ===== OPEN GRAPH ===== -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Italian Soccer News Today - Live Serie A & Transfer Updates">
+    <meta property="og:description" content="Live Italian soccer news, Serie A results, transfer market rumors and Calciomercato updates automatically translated into English.">
+    <meta property="og:image" content="{hero_og_img}">
+    <meta property="og:url" content="https://italiansoccernewstoday.com/">
+    <meta property="og:site_name" content="Italian Soccer News Today">
+    <meta property="og:locale" content="en_US">
+
+    <!-- ===== TWITTER / X CARDS ===== -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Italian Soccer News Today">
+    <meta name="twitter:description" content="Live Italian soccer news, transfers and Serie A results in English.">
+    <meta name="twitter:image" content="{hero_og_img}">
+    <meta name="twitter:site" content="@ItalianSoccerEN">
+
+    <!-- ===== JSON-LD WEBSITE SCHEMA ===== -->
+    <script type="application/ld+json">
+    {{
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "Italian Soccer News Today",
+      "url": "https://italiansoccernewstoday.com/",
+      "description": "Live Italian soccer news translated into English from barzacom.it",
+      "potentialAction": {{"@type": "SearchAction", "target": "https://italiansoccernewstoday.com/?search={{search_term_string}}", "query-input": "required name=search_term_string"}}
+    }}
+    </script>
+
+    <!-- ===== ASSETS ===== -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <!-- HEADER -->
+    <header class="main-header" style="padding-top: 20px; padding-bottom: 10px;">
+        <div class="container" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <!-- LOGO SX -->
+            <a href="index.html" class="logo" style="display: flex; align-items: center; text-decoration: none; flex-shrink: 0;">
+                <img src="images/logo.jpg" alt="Italian Soccer News Today" style="max-height: 70px; width: auto; object-fit: contain; border-radius: 5px;">
+            </a>
+            <!-- TITOLO CENTRO -->
+            <div style="text-align: center; flex: 1;">
+                <div style="font-size: 22px; font-weight: 800; color: var(--text-primary); text-transform: uppercase; letter-spacing: 1px; line-height: 1.1;">Italian Soccer News</div>
+                <div style="font-size: 20px; font-weight: 800; color: var(--accent-cyan); text-transform: uppercase; line-height: 1.1;">Today</div>
+                <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">by Barzacom.it</div>
+                <nav class="nav-menu" style="display: flex; gap: 15px; justify-content: center; flex-wrap: wrap; margin-top: 8px;">
+                    <a href="index.html" class="nav-link active">Home</a>
+                    <a href="categories/inter.html" class="nav-link">Inter</a>
+                    <a href="categories/milan.html" class="nav-link">Milan</a>
+                    <a href="categories/juventus.html" class="nav-link">Juventus</a>
+                    <a href="categories/transfer-market.html" class="nav-link">Transfer Market</a>
+                    <a href="categories/italian-football.html" class="nav-link">Italian Football</a>
+                    <a href="categories/world-football.html" class="nav-link">World Football</a>
+                </nav>
+            </div>
+            <!-- PUBBLICITA' DX -->
+            <div style="flex-shrink: 0; width: 300px; text-align: right;">
+                <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1407325501734670" crossorigin="anonymous"></script>
+                <ins class="adsbygoogle" style="display:inline-block;width:300px;height:90px" data-ad-client="ca-pub-1407325501734670" data-ad-slot="5027066162"></ins>
+                <script>(adsbygoogle = window.adsbygoogle || []).push({{}});</script>
+            </div>
+            <button class="mobile-toggle" id="menu-btn"><i class="fa-solid fa-bars"></i></button>
+        </div>
+    </header>
+
+    <!-- HERO SECTION -->
+    <section class="container hero-section">
+        <div class="section-title-wrapper" style="margin-top: 10px;">
+            <h2 class="section-title">Featured Story</h2>
+        </div>
+        {hero_html}
+    </section>
+
+    <!-- MAIN BODY LAYOUT -->
+    <main class="container">
+        <div class="main-layout">
+            <!-- News Grid -->
+            <section class="news-feed">
+                <div class="section-title-wrapper" style="margin-top: 0;">
+                    <h2 class="section-title">Latest Headlines</h2>
+                </div>
+                
+                <div class="news-grid">
+                    {grid_html}
+                </div>
+            </section>
+
+            <!-- Sidebar -->
+            <aside class="sidebar">
+                <div class="sidebar-widget">
+                    <h3 class="widget-title">Popular News</h3>
+                    <div class="popular-list">
+                        {sidebar_html}
+                    </div>
+                </div>
+
+                <div class="sidebar-widget" style="text-align: center; background: linear-gradient(135deg, rgba(157, 78, 221, 0.1) 0%, rgba(0, 245, 212, 0.05) 100%);">
+                    <i class="fa-solid fa-paper-plane" style="font-size: 32px; color: var(--accent-cyan); margin-bottom: 15px;"></i>
+                    <h3 class="widget-title" style="border: none; padding: 0; margin-bottom: 10px; display: inline-block;">Barzacom Telegram</h3>
+                    <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 15px;">Join our official channel for real-time soccer transfers and breaking updates!</p>
+                    <a href="https://t.me/barzacomofficial" target="_blank" class="tag cyan" style="align-self: center; display: inline-flex; align-items: center; gap: 8px;">
+                        <i class="fa-brands fa-telegram"></i> Join Channel
+                    </a>
+                </div>
+            </aside>
+        </div>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="main-footer">
+        <div class="container">
+            <div class="footer-grid">
+                <div class="footer-widget footer-about">
+                    <a href="index.html" class="logo" style="display: flex; align-items: center; gap: 15px; text-decoration: none; margin-bottom: 15px;">
+                        <img src="images/logo.jpg" alt="Italian Soccer News Today" style="max-height: 50px; width: auto; object-fit: contain; border-radius: 5px;">
+                        <div style="display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1;">
+                            <span style="font-size: 18px; font-weight: 800; color: var(--text-primary); text-transform: uppercase; letter-spacing: 1px; margin: 0;">Italian Soccer News</span>
+                            <span style="font-size: 16px; font-weight: 800; color: var(--accent-cyan); text-transform: uppercase; margin: 0;">Today</span>
+                            <span style="font-size: 11px; font-weight: 500; color: var(--text-muted); text-transform: lowercase; letter-spacing: 0.5px; margin-top: 4px;">by barzacom.it</span>
+                        </div>
+                    </a>
+                    <p>Live soccer transfers, league results, and match reviews direct from Italian sources. Translated instantly and automatically into English.</p>
+                </div>
+                <div class="footer-widget">
+                    <h3>Categories</h3>
+                    <ul class="footer-links">
+                        <li><a href="categories/inter.html"><i class="fa-solid fa-chevron-right" style="font-size: 10px; margin-right: 8px; color: var(--accent-purple);"></i> Inter News</a></li>
+                        <li><a href="categories/milan.html"><i class="fa-solid fa-chevron-right" style="font-size: 10px; margin-right: 8px; color: var(--accent-purple);"></i> Milan News</a></li>
+                        <li><a href="categories/juventus.html"><i class="fa-solid fa-chevron-right" style="font-size: 10px; margin-right: 8px; color: var(--accent-purple);"></i> Juventus News</a></li>
+                        <li><a href="categories/transfer-market.html"><i class="fa-solid fa-chevron-right" style="font-size: 10px; margin-right: 8px; color: var(--accent-purple);"></i> Transfer Market</a></li>
+                    </ul>
+                </div>
+                <div class="footer-widget">
+                    <h3>Follow Us</h3>
+                    <ul class="footer-links">
+                        <li><a href="#"><i class="fa-brands fa-x-twitter" style="margin-right: 8px; color: var(--accent-cyan);"></i> Twitter / X</a></li>
+                        <li><a href="#"><i class="fa-brands fa-facebook" style="margin-right: 8px; color: var(--accent-cyan);"></i> Facebook</a></li>
+                        <li><a href="#"><i class="fa-brands fa-instagram" style="margin-right: 8px; color: var(--accent-cyan);"></i> Instagram</a></li>
+                        <li><a href="https://t.me/barzacomofficial" target="_blank"><i class="fa-brands fa-telegram" style="margin-right: 8px; color: var(--accent-cyan);"></i> Telegram Channel</a></li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div class="footer-bottom">
+                <p>&copy; 2026 Barzacom English. Automatically translated and updated in real-time from <a href="https://barzacom.it" target="_blank" style="color: var(--accent-purple); font-weight: 600;">barzacom.it</a>.</p>
+                <div class="footer-socials">
+                    <a href="#"><i class="fa-brands fa-facebook-f"></i></a>
+                    <a href="#"><i class="fa-brands fa-twitter"></i></a>
+                    <a href="#"><i class="fa-brands fa-instagram"></i></a>
+                    <a href="https://t.me/barzacomofficial" target="_blank"><i class="fa-brands fa-telegram"></i></a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script src="js/main.js"></script>
+</body>
+</html>
+    """
+    
+    with open(os.path.join(BASE_DIR, "index.html"), "w", encoding="utf-8") as f:
+        f.write(homepage_html)
+        
+    print("Homepage compiled successfully.")
+
+def generate_category_pages():
+    """Compiles individual category pages in categories/{slug}.html."""
+    print("Compiling category pages...")
+    db = load_db()
+    if not db:
+        print("No articles in database to generate category pages.")
+        return
+        
+    # Group articles by category slug
+    categories_articles = {}
+    for key, info in CATEGORY_MAP.items():
+        categories_articles[info["slug"]] = []
+        
+    for art in db:
+        slug = art["category_slug"]
+        if slug in categories_articles:
+            categories_articles[slug].append(art)
+        else:
+            categories_articles[slug] = [art]
+            
+    sidebar_html = compile_popular_sidebar(db)
+    
+    for slug, articles in categories_articles.items():
+        cat_info = None
+        for key, info in CATEGORY_MAP.items():
+            if info["slug"] == slug:
+                cat_info = info
+                break
+                
+        if not cat_info:
+            # Fallback if slug not in main CATEGORY_MAP
+            cat_name = slug.replace("-", " ").title()
+            cat_info = {"name": cat_name, "slug": slug, "color": "cyan"}
+            
+        print(f"Compiling category: {cat_info['name']} ({len(articles)} articles)")
+        
+        # Compile Grid Cards HTML for category
+        grid_html = ""
+        for idx, art in enumerate(articles):
+            grid_html += f"""
+            <div class="post-card">
+                <div class="post-img-wrapper">
+                    <a href="../news/{art['id']}.html">
+                        <img src="../{art['image_path']}" alt="{art['title']}" loading="lazy">
+                    </a>
+                </div>
+                <div class="post-content">
+                    <span class="tag {art['category_color_class']}">{art['category']}</span>
+                    <h3 class="post-title"><a href="../news/{art['id']}.html">{art['title']}</a></h3>
+                    <p class="post-excerpt">{art['excerpt']}...</p>
+                    <div class="meta-info">
+                        <span class="meta-author">{art['author']}</span>
+                        <span class="separator"></span>
+                        <span style="font-size: 11px;"><i class="fa-regular fa-clock"></i> {art['date'].split(',')[0]}</span>
+                    </div>
+                </div>
+            </div>
+            """
+            if (idx + 1) == 4 or (idx + 1) == 10:
+                grid_html += f"""
+                <div class="post-card" style="display: flex; justify-content: center; align-items: center; background: transparent; box-shadow: none; min-height: 250px;">
+                    <div style="width: 100%;">
+                        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1407325501734670" crossorigin="anonymous"></script>
+                        <ins class="adsbygoogle" style="display:block" data-ad-format="fluid" data-ad-layout-key="-ig+e-x-3t+ad" data-ad-client="ca-pub-1407325501734670" data-ad-slot="7409686928"></ins>
+                        <script>adsbygoogle = window.adsbygoogle || [];adsbygoogle.push({{}});</script>
+                    </div>
+                </div>
+                """
+            
+        if not grid_html:
+            grid_html = f"""
+            <div style="grid-column: 1/-1; text-align: center; padding: 60px; color: var(--text-secondary);">
+                <i class="fa-regular fa-circle-question" style="font-size: 48px; color: var(--accent-purple); margin-bottom: 20px; display: block;"></i>
+                No articles published in {cat_info['name']} category yet. Stay tuned!
+            </div>
+            """
+            
+        cat_og_img = f"https://italiansoccernewstoday.com/{articles[0]['image_path']}" if articles else "https://italiansoccernewstoday.com/images/logo.jpg"
+        cat_desc = f"Latest {cat_info['name']} news, transfer rumours and match updates from Italy, translated into English in real time."
+
+        category_page_html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- ===== PRIMARY SEO ===== -->
+    <title>{cat_info['name']} News - Italian Soccer News Today</title>
+    <meta name="description" content="{cat_desc}">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://italiansoccernewstoday.com/categories/{cat_info['slug']}.html">
+
+    <!-- ===== OPEN GRAPH ===== -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{cat_info['name']} News - Italian Soccer News Today">
+    <meta property="og:description" content="{cat_desc}">
+    <meta property="og:image" content="{cat_og_img}">
+    <meta property="og:url" content="https://italiansoccernewstoday.com/categories/{cat_info['slug']}.html">
+    <meta property="og:site_name" content="Italian Soccer News Today">
+
+    <!-- ===== TWITTER / X CARDS ===== -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{cat_info['name']} News - Italian Soccer News Today">
+    <meta name="twitter:description" content="{cat_desc}">
+    <meta name="twitter:image" content="{cat_og_img}">
+    <meta name="twitter:site" content="@ItalianSoccerEN">
+
+    <!-- ===== ASSETS ===== -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+    <!-- HEADER -->
+    <header class="main-header" style="padding-top: 20px; padding-bottom: 10px;">
+        <div class="container" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <!-- LOGO SX -->
+            <a href="../index.html" class="logo" style="display: flex; align-items: center; text-decoration: none; flex-shrink: 0;">
+                <img src="../images/logo.jpg" alt="Italian Soccer News Today" style="max-height: 70px; width: auto; object-fit: contain; border-radius: 5px;">
+            </a>
+            <!-- TITOLO CENTRO -->
+            <div style="text-align: center; flex: 1;">
+                <div style="font-size: 22px; font-weight: 800; color: var(--text-primary); text-transform: uppercase; letter-spacing: 1px; line-height: 1.1;">Italian Soccer News</div>
+                <div style="font-size: 20px; font-weight: 800; color: var(--accent-cyan); text-transform: uppercase; line-height: 1.1;">Today</div>
+                <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">by Barzacom.it</div>
+                <nav class="nav-menu" style="display: flex; gap: 15px; justify-content: center; flex-wrap: wrap; margin-top: 8px;">
+                    <a href="../index.html" class="nav-link">Home</a>
+                    <a href="inter.html" class="nav-link {"active" if slug == "inter" else ""}">Inter</a>
+                    <a href="milan.html" class="nav-link {"active" if slug == "milan" else ""}">Milan</a>
+                    <a href="juventus.html" class="nav-link {"active" if slug == "juventus" else ""}">Juventus</a>
+                    <a href="transfer-market.html" class="nav-link {"active" if slug == "transfer-market" else ""}">Transfer Market</a>
+                    <a href="italian-football.html" class="nav-link {"active" if slug == "italian-football" else ""}">Italian Football</a>
+                    <a href="world-football.html" class="nav-link {"active" if slug == "world-football" else ""}">World Football</a>
+                </nav>
+            </div>
+            <!-- PUBBLICITA' DX -->
+            <div style="flex-shrink: 0; width: 300px; text-align: right;">
+                <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1407325501734670" crossorigin="anonymous"></script>
+                <ins class="adsbygoogle" style="display:inline-block;width:300px;height:90px" data-ad-client="ca-pub-1407325501734670" data-ad-slot="5027066162"></ins>
+                <script>(adsbygoogle = window.adsbygoogle || []).push({{}});</script>
+            </div>
+            <button class="mobile-toggle" id="menu-btn"><i class="fa-solid fa-bars"></i></button>
+        </div>
+    </header>
+
+    <!-- BREADCRUMBS -->
+    <div class="container" style="padding-top: 30px;">
+        <div class="breadcrumbs">
+            <a href="../index.html">Home</a>
+            <i class="fa-solid fa-chevron-right" style="font-size: 10px;"></i>
+            <span>{cat_info['name']}</span>
+        </div>
+    </div>
+
+    <!-- MAIN BODY LAYOUT -->
+    <main class="container">
+        <div class="main-layout">
+            <!-- News Grid -->
+            <section class="news-feed">
+                <div class="section-title-wrapper" style="margin-top: 0;">
+                    <h2 class="section-title">{cat_info['name']} Stories</h2>
+                </div>
+                
+                <div class="news-grid">
+                    {grid_html}
+                </div>
+            </section>
+
+            <!-- Sidebar -->
+            <aside class="sidebar">
+                <div class="sidebar-widget">
+                    <h3 class="widget-title">Popular News</h3>
+                    <div class="popular-list">
+                        {sidebar_html}
+                    </div>
+                </div>
+
+                <div class="sidebar-widget" style="text-align: center; background: linear-gradient(135deg, rgba(157, 78, 221, 0.1) 0%, rgba(0, 245, 212, 0.05) 100%);">
+                    <i class="fa-solid fa-paper-plane" style="font-size: 32px; color: var(--accent-cyan); margin-bottom: 15px;"></i>
+                    <h3 class="widget-title" style="border: none; padding: 0; margin-bottom: 10px; display: inline-block;">Barzacom Telegram</h3>
+                    <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 15px;">Join our official channel for real-time soccer transfers and breaking updates!</p>
+                    <a href="https://t.me/barzacomofficial" target="_blank" class="tag cyan" style="align-self: center; display: inline-flex; align-items: center; gap: 8px;">
+                        <i class="fa-brands fa-telegram"></i> Join Channel
+                    </a>
+                </div>
+            </aside>
+        </div>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="main-footer">
+        <div class="container">
+            <div class="footer-grid">
+                <div class="footer-widget footer-about">
+                    <a href="../index.html" class="logo" style="display: flex; align-items: center; gap: 15px; text-decoration: none; margin-bottom: 15px;">
+                        <img src="../images/logo.jpg" alt="Italian Soccer News Today" style="max-height: 50px; width: auto; object-fit: contain; border-radius: 5px;">
+                        <div style="display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1;">
+                            <span style="font-size: 18px; font-weight: 800; color: var(--text-primary); text-transform: uppercase; letter-spacing: 1px; margin: 0;">Italian Soccer News</span>
+                            <span style="font-size: 16px; font-weight: 800; color: var(--accent-cyan); text-transform: uppercase; margin: 0;">Today</span>
+                            <span style="font-size: 11px; font-weight: 500; color: var(--text-muted); text-transform: lowercase; letter-spacing: 0.5px; margin-top: 4px;">by barzacom.it</span>
+                        </div>
+                    </a>
+                    <p>Live soccer transfers, league results, and match reviews direct from Italian sources. Translated instantly and automatically into English.</p>
+                </div>
+                <div class="footer-widget">
+                    <h3>Categories</h3>
+                    <ul class="footer-links">
+                        <li><a href="inter.html"><i class="fa-solid fa-chevron-right" style="font-size: 10px; margin-right: 8px; color: var(--accent-purple);"></i> Inter News</a></li>
+                        <li><a href="milan.html"><i class="fa-solid fa-chevron-right" style="font-size: 10px; margin-right: 8px; color: var(--accent-purple);"></i> Milan News</a></li>
+                        <li><a href="juventus.html"><i class="fa-solid fa-chevron-right" style="font-size: 10px; margin-right: 8px; color: var(--accent-purple);"></i> Juventus News</a></li>
+                        <li><a href="transfer-market.html"><i class="fa-solid fa-chevron-right" style="font-size: 10px; margin-right: 8px; color: var(--accent-purple);"></i> Transfer Market</a></li>
+                    </ul>
+                </div>
+                <div class="footer-widget">
+                    <h3>Follow Us</h3>
+                    <ul class="footer-links">
+                        <li><a href="#"><i class="fa-brands fa-x-twitter" style="margin-right: 8px; color: var(--accent-cyan);"></i> Twitter / X</a></li>
+                        <li><a href="#"><i class="fa-brands fa-facebook" style="margin-right: 8px; color: var(--accent-cyan);"></i> Facebook</a></li>
+                        <li><a href="#"><i class="fa-brands fa-instagram" style="margin-right: 8px; color: var(--accent-cyan);"></i> Instagram</a></li>
+                        <li><a href="https://t.me/barzacomofficial" target="_blank"><i class="fa-brands fa-telegram" style="margin-right: 8px; color: var(--accent-cyan);"></i> Telegram Channel</a></li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div class="footer-bottom">
+                <p>&copy; 2026 Barzacom English. Automatically translated and updated in real-time from <a href="https://barzacom.it" target="_blank" style="color: var(--accent-purple); font-weight: 600;">barzacom.it</a>.</p>
+                <div class="footer-socials">
+                    <a href="#"><i class="fa-brands fa-facebook-f"></i></a>
+                    <a href="#"><i class="fa-brands fa-twitter"></i></a>
+                    <a href="#"><i class="fa-brands fa-instagram"></i></a>
+                    <a href="https://t.me/barzacomofficial" target="_blank"><i class="fa-brands fa-telegram"></i></a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script src="../js/main.js"></script>
+</body>
+</html>
+        """
+        
+        with open(os.path.join(CAT_DIR, f"{slug}.html"), "w", encoding="utf-8") as f:
+            f.write(category_page_html)
+            
+    print("Category pages compiled successfully.")
+
+def copy_default_assets():
+    """Copies default avatar or default thumbnail image if missing."""
+    # Write a base default avatar if it doesn't exist
+    avatar_path = os.path.join(BASE_DIR, "images", "default-avatar.jpg")
+    post_placeholder = os.path.join(BASE_DIR, "images", "default-post.jpg")
+    
+    # We can write a very small blank or simple dynamic inline svg in place of default images,
+    # or just let it load since the script creates files.
+    # Let's write a simple generic colored canvas SVG/image or empty files for placeholders
+    if not os.path.exists(avatar_path):
+        with open(avatar_path, "wb") as f:
+            f.write(b"") # Placeholder
+    if not os.path.exists(post_placeholder):
+        with open(post_placeholder, "wb") as f:
+            f.write(b"") # Placeholder
+
+# ==========================================
+# MAIN EXECUTION CONTROLLER
+# ==========================================
+def generate_rss_feed():
+    """Generates an RSS feed for the latest news for social automation."""
+    print("Generating RSS Feed for social automation...")
+    db = load_db()
+    if not db:
+        return
+        
+    rss = ET.Element("rss", version="2.0")
+    channel = ET.SubElement(rss, "channel")
+    
+    ET.SubElement(channel, "title").text = "Italian Soccer News Today"
+    ET.SubElement(channel, "link").text = "https://italiansoccernewstoday.com"
+    ET.SubElement(channel, "description").text = "Live soccer transfers, league results, and match reviews direct from Italian sources. Translated instantly and automatically into English."
+    ET.SubElement(channel, "language").text = "en-us"
+    
+    # Process only the latest 20 items to keep feed fast and relevant
+    for art in db[:20]:
+        item = ET.SubElement(channel, "item")
+        ET.SubElement(item, "title").text = art["title"]
+        # Absolute URL
+        ET.SubElement(item, "link").text = f"https://italiansoccernewstoday.com/news/{art['id']}.html"
+        ET.SubElement(item, "description").text = art["excerpt"]
+        
+        # Build proper pubDate formatting from our simple date string
+        try:
+            dt = datetime.strptime(art["date"], "%d %b %Y, %H:%M")
+            pub_date = email.utils.format_datetime(dt)
+        except:
+            pub_date = art["date"]
+            
+        ET.SubElement(item, "pubDate").text = pub_date
+        ET.SubElement(item, "guid").text = art["id"]
+        
+        # Add Image Enclosure for social media (Instagram, FB, X)
+        image_url = f"https://italiansoccernewstoday.com/{art['image_path']}"
+        ET.SubElement(item, "enclosure", url=image_url, type="image/jpeg", length="0")
+        
+    if hasattr(ET, "indent"):
+        ET.indent(rss, space="    ")
+        
+    tree = ET.ElementTree(rss)
+    tree.write(os.path.join(BASE_DIR, "rss.xml"), encoding="utf-8", xml_declaration=True)
+    print("RSS Feed generated successfully as rss.xml")
+
+def generate_sitemap():
+    """Generates a sitemap.xml with all pages for Google Search Console."""
+    print("Generating sitemap.xml...")
+    db = load_db()
+    BASE_URL = "https://italiansoccernewstoday.com"
+    today = datetime.now().strftime("%Y-%m-%d")
+
+    urls = []
+
+    # Homepage
+    urls.append({"loc": f"{BASE_URL}/", "priority": "1.0", "changefreq": "always", "lastmod": today})
+
+    # Category pages
+    for key, info in CATEGORY_MAP.items():
+        urls.append({
+            "loc": f"{BASE_URL}/categories/{info['slug']}.html",
+            "priority": "0.8",
+            "changefreq": "hourly",
+            "lastmod": today
+        })
+
+    # Article pages
+    for art in db:
+        try:
+            dt_obj = datetime.strptime(art["date"], "%d %b %Y, %H:%M")
+            lastmod = dt_obj.strftime("%Y-%m-%d")
+        except Exception:
+            lastmod = today
+        urls.append({
+            "loc": f"{BASE_URL}/news/{art['id']}.html",
+            "priority": "0.7",
+            "changefreq": "never",
+            "lastmod": lastmod
+        })
+
+    # Build XML
+    sitemap = ET.Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
+    for u in urls:
+        url_el = ET.SubElement(sitemap, "url")
+        ET.SubElement(url_el, "loc").text = u["loc"]
+        ET.SubElement(url_el, "lastmod").text = u["lastmod"]
+        ET.SubElement(url_el, "changefreq").text = u["changefreq"]
+        ET.SubElement(url_el, "priority").text = u["priority"]
+
+    if hasattr(ET, "indent"):
+        ET.indent(sitemap, space="  ")
+
+    tree = ET.ElementTree(sitemap)
+    tree.write(os.path.join(BASE_DIR, "sitemap.xml"), encoding="utf-8", xml_declaration=True)
+    print(f"Sitemap generated with {len(urls)} URLs -> sitemap.xml")
+
+
+def main():
+    copy_default_assets()
+    
+    # Sync news from source
+    print("Initiating news synchronization...")
+    try:
+        sync_latest_news()
+    except Exception as e:
+        print(f"Synchronization loop encountered an error: {e}")
+        
+    # Always attempt compilation if we have articles in the database
+    db = load_db()
+    if len(db) > 0:
+        print(f"\nArticles found in database ({len(db)} total). Beginning compilation of static site...")
+        # Clear out old HTML files to prevent orphaned Italian pages
+        import glob
+        for f in glob.glob(os.path.join(NEWS_DIR, "*.html")):
+            try: os.remove(f)
+            except: pass
+        for f in glob.glob(os.path.join(CAT_DIR, "*.html")):
+            try: os.remove(f)
+            except: pass
+            
+        generate_article_pages()
+        generate_category_pages()
+        generate_homepage()
+        generate_rss_feed()
+        generate_sitemap()
+        print("\n=== BUILD PROCESS COMPLETE! ===")
+        print("Your live translated sports portal is ready in C:\\xampp\\htdocs\\barzacom\\")
+        print("Access it in XAMPP at: http://localhost/barzacom/")
+    else:
+        print("No articles in database yet. Check network connection or try running again.")
+
+if __name__ == "__main__":
+    main()

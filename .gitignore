@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.ftp-deploy-sync-state.json
+check_ftp.py
+manual_ftp.py
+upload_all.py
+check_gh.py
+fix_db.py
+public_html/
+register_task.bat
+run_sync.bat
