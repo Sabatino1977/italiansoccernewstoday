@@ -720,7 +720,7 @@ def generate_homepage():
 
     <!-- ===== ASSETS ===== -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/style.css?v=4">
+    <link rel="stylesheet" href="css/style.css?v=5">
 </head>
 <body>
 
@@ -759,13 +759,13 @@ def generate_homepage():
 
     {ticker_html}
 
-    <!-- SINGLE-PAGE WHEEL HUB -->
+    <!-- SINGLE-PAGE LEFT WHEEL + RIGHT NEWS SPLIT -->
     <main class="container">
-        <div class="hub-header-row">
-            <div class="hub-wheel-box">
-                <div class="ruota-container">
-                    <div class="ruota-pointer"></div>
-                    <div class="ruota" id="ruota">
+        <div class="split-wheel-layout">
+            <aside class="left-wheel-col">
+                <div class="half-wheel-stage">
+                    <div class="half-wheel-pointer"></div>
+                    <div class="ruota-big" id="ruota">
                         <svg viewBox="0 0 240 240" width="100%" height="100%" style="display:block;">
                             <g onclick="selectSport('calcio')" style="cursor:pointer;">
                                 <path d="M120,120 L120,0 A120,120 0 0,1 223.92,180 Z" fill="#1976D2" stroke="#ffffff" stroke-width="2"/>
@@ -783,20 +783,18 @@ def generate_homepage():
                         </svg>
                     </div>
                 </div>
-                <div class="hub-controls">
-                    <div style="font-size: 18px; font-weight: 800; color: var(--text-primary);">Scegli lo Sport o Gira la Ruota</div>
-                    <div style="font-size: 13px; color: var(--text-muted);">Clicca uno spicchio per vedere subito l'ultima notizia e le ultime 3 della categoria.</div>
-                    <div class="sport-tabs">
-                        <button type="button" id="tab-calcio" class="sport-tab calcio active" onclick="selectSport('calcio')">Calcio</button>
-                        <button type="button" id="tab-formula1" class="sport-tab f1" onclick="selectSport('formula1')">Formula 1</button>
-                        <button type="button" id="tab-wwe" class="sport-tab wwe" onclick="selectSport('wwe')">WWE</button>
-                        <button type="button" class="ruota-btn" onclick="giraRuota()"><i class="fa-solid fa-rotate"></i> Gira</button>
-                    </div>
+                <div class="sport-tabs" style="justify-content: center;">
+                    <button type="button" id="tab-calcio" class="sport-tab calcio active" onclick="selectSport('calcio')">Calcio</button>
+                    <button type="button" id="tab-formula1" class="sport-tab f1" onclick="selectSport('formula1')">F1</button>
+                    <button type="button" id="tab-wwe" class="sport-tab wwe" onclick="selectSport('wwe')">WWE</button>
+                    <button type="button" class="ruota-btn" onclick="giraRuota()"><i class="fa-solid fa-rotate"></i> Gira</button>
                 </div>
-            </div>
-        </div>
+            </aside>
 
-        {panels_html}
+            <section class="right-news-col">
+                {panels_html}
+            </section>
+        </div>
     </main>
 
     <!-- FOOTER -->
@@ -836,8 +834,8 @@ def generate_homepage():
 
     <script src="js/main.js"></script>
     <script>
-        var wheelRotation = 0;
-        var sportAngles = {{ calcio: 300, formula1: 180, wwe: 60 }};
+        var wheelRotation = 30;
+        var sportAngles = {{ calcio: 30, formula1: 270, wwe: 150 }};
         var sportOrder = ['calcio', 'formula1', 'wwe'];
         var currentIdx = 0;
 
@@ -989,7 +987,7 @@ def generate_category_pages():
 
     <!-- ===== ASSETS ===== -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="../css/style.css?v=4">
+    <link rel="stylesheet" href="../css/style.css?v=5">
 </head>
 <body>
 
