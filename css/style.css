@@ -1007,3 +1007,120 @@ ul {
     font-size: 12px;
     margin: 0;
 }
+
+/* ==========================================
+   SINGLE-PAGE WHEEL HUB (v4)
+   ========================================== */
+.hub-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 16px;
+    padding: 20px 24px;
+    margin: 18px 0 22px;
+    box-shadow: 0 6px 20px -8px rgba(17, 24, 39, 0.1);
+}
+
+.hub-wheel-box {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.hub-wheel-box .ruota-container {
+    width: 170px;
+    height: 170px;
+    margin: 0;
+}
+
+.hub-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.sport-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.sport-tab {
+    border: none;
+    border-radius: 999px;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    color: #ffffff;
+    opacity: 0.65;
+    transition: var(--transition-smooth);
+    font-family: var(--font-ui);
+}
+
+.sport-tab.active, .sport-tab:hover {
+    opacity: 1;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+
+.sport-tab.calcio { background: #1976D2; }
+.sport-tab.f1 { background: #388E3C; }
+.sport-tab.wwe { background: #D32F2F; }
+
+.sport-panel {
+    display: none;
+}
+
+.sport-panel.active {
+    display: block;
+}
+
+.three-news-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 22px;
+    margin-top: 22px;
+}
+
+@media (max-width: 900px) {
+    .three-news-grid {
+        grid-template-columns: 1fr;
+    }
+    .hub-header-row {
+        justify-content: center;
+        text-align: center;
+    }
+    .hub-wheel-box {
+        justify-content: center;
+    }
+}
+
+.leggi-altro-wrap {
+    text-align: center;
+    margin: 28px 0 40px;
+}
+
+.leggi-altro-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: #111827;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 15px;
+    padding: 13px 32px;
+    border-radius: 999px;
+    box-shadow: 0 8px 20px rgba(17, 24, 39, 0.18);
+    transition: var(--transition-smooth);
+}
+
+.leggi-altro-btn:hover {
+    background: #1976D2;
+    transform: translateY(-2px);
+}

@@ -346,8 +346,27 @@ def sync_latest_news():
         
     return False
 
-def sync_rss_feeds(db, existing_urls, max_per_feed=3):
-    """Fetches latest Italian Calcio, Formula 1 and WWE articles from RSS feeds."""
+def clean_reworked_body(paragraphs):
+    """Cleans and formats extracted paragraphs into standalone Italian editorial HTML."""
+    blocked = ("cookie", "privacy", "abbonat", "newsletter", "registrat", "copyright", "©", "riproduzione riservata", "leggi anche", "tuttowrestling", "gazzetta", "formulapassion", "barzacom")
+    brand_re = re.compile(r"\b(la\s+gazzetta\s+dello\s+sport|gazzetta\.it|formulapassion\.it|formulapassion|tuttowrestling\.com|tuttowrestling|barzacom\.it|barzacom)\b", re.I)
+    cleaned = []
+    for p in paragraphs:
+        txt = re.sub(r"\s+", " ", p).strip()
+        if len(txt) < 45:
+            continue
+        low = txt.lower()
+        if any(b in low for b in blocked):
+            continue
+        txt = brand_re.sub("la redazione", txt)
+        cleaned.append(f"<p>{txt}</p>")
+        if len(cleaned) >= 10:
+            break
+    return "\n".join(cleaned)
+
+
+def sync_rss_feeds(db, existing_urls, max_per_feed=6):
+    """Fetches latest Italian Calcio, Formula 1 and WWE articles from RSS feeds and reworks full body."""
     added = 0
     for feed in RSS_FEEDS:
         try:
@@ -376,17 +395,7 @@ def sync_rss_feeds(db, existing_urls, max_per_feed=3):
                 excerpt_text = desc_soup.get_text(" ", strip=True)
                 excerpt = excerpt_text[:200].strip()
 
-                content_el = item.find("{http://purl.org/rss/1.0/modules/content/}encoded")
-                body_raw = (content_el.text or "") if content_el is not None and content_el.text else desc_raw
-                body_soup = BeautifulSoup(body_raw, "html.parser")
-                for tag in body_soup.find_all(["script", "iframe"]):
-                    tag.decompose()
-                body_html = str(body_soup).strip()
-                if len(body_soup.get_text(strip=True)) < 40:
-                    body_html = f"<p>{excerpt_text or title}</p>"
-                body_html += f'<p style="margin-top:16px;font-size:13px;color:var(--text-muted);">Fonte: <a href="{art_url}" target="_blank" rel="noopener">{feed["author"]}</a></p>'
-
-                # Find image URL from enclosure, media:content, description img, or og:image
+                # Fetch full article page for complete body + og:image
                 img_url = None
                 enc = item.find("enclosure")
                 if enc is not None and enc.get("url"):
@@ -398,19 +407,29 @@ def sync_rss_feeds(db, existing_urls, max_per_feed=3):
                             img_url = media.get("url")
                             break
                 if not img_url:
-                    img_in_desc = desc_soup.find("img") or body_soup.find("img")
+                    img_in_desc = desc_soup.find("img")
                     if img_in_desc and img_in_desc.get("src"):
                         img_url = img_in_desc["src"]
-                if not img_url:
-                    try:
-                        page_r = requests.get(art_url, headers=HEADERS, timeout=8)
-                        if page_r.status_code == 200:
-                            ps = BeautifulSoup(page_r.text, "html.parser")
+
+                full_paragraphs = []
+                try:
+                    page_r = requests.get(art_url, headers=HEADERS, timeout=8)
+                    if page_r.status_code == 200:
+                        ps = BeautifulSoup(page_r.text, "html.parser")
+                        if not img_url:
                             og = ps.find("meta", property="og:image")
                             if og and og.get("content"):
                                 img_url = og["content"]
-                    except Exception:
-                        pass
+                        full_paragraphs = [p.get_text(" ", strip=True) for p in ps.find_all("p")]
+                except Exception:
+                    pass
+
+                body_html = clean_reworked_body(full_paragraphs)
+                if not body_html:
+                    content_el = item.find("{http://purl.org/rss/1.0/modules/content/}encoded")
+                    body_raw = (content_el.text or "") if content_el is not None and content_el.text else desc_raw
+                    b_soup = BeautifulSoup(body_raw, "html.parser")
+                    body_html = clean_reworked_body([p.get_text(" ", strip=True) for p in b_soup.find_all("p")]) or f"<p>{excerpt_text or title}</p>"
 
                 art_id = hashlib.md5(art_url.encode("utf-8")).hexdigest()[:12]
                 local_img = download_image(img_url, art_id)
@@ -421,7 +440,7 @@ def sync_rss_feeds(db, existing_urls, max_per_feed=3):
                     "original_url": art_url,
                     "title": title,
                     "excerpt": excerpt,
-                    "author": feed["author"],
+                    "author": "Redazione",
                     "author_avatar": "images/default-avatar.jpg",
                     "date": date_str,
                     "category": feed["category"],
@@ -586,71 +605,82 @@ def generate_article_pages():
     print(f"Generated {len(db)} article pages.")
 
 def generate_homepage():
-    """Compiles the homepage index.html with latest translated articles."""
+    """Compiles single-page index.html with rotating sport wheel showing 1 hero + 3 latest + Leggi altro per sport."""
     print("Compiling homepage index.html...")
     db = load_db()
     if not db:
         print("No articles in database to generate homepage.")
         return
-        
-    # Latest article is the Featured Hero Article
+
     hero = db[0]
-    grid_articles = db[1:25] # Show next 24 articles in the grid
-    
-    # Compile Hero Card HTML
-    hero_html = f"""
-    <div class="featured-card">
-        <div class="featured-img-wrapper">
-            <img src="{hero['image_path']}" alt="{hero['title']}">
-            <div class="featured-img-overlay"></div>
-        </div>
-        <div class="featured-content">
-            <a href="categories/{hero['category_slug']}.html" class="tag {hero['category_color_class']}">{hero['category']}</a>
-            <h1 class="featured-title"><a href="news/{hero['id']}.html">{hero['title']}</a></h1>
-            <p class="featured-excerpt">{hero['excerpt']}...</p>
-            <div class="meta-info">
-                <span class="meta-author">{hero['author']}</span>
-                <span class="separator"></span>
-                <span><i class="fa-regular fa-clock"></i> {hero['date']}</span>
+
+    def build_sport_panel(sport_key, sport_label, cat_slug, articles, is_active=False):
+        if not articles:
+            articles = db[:4]
+        top_art = articles[0]
+        next_three = articles[1:4]
+        hero_card = f"""
+        <div class="featured-card">
+            <div class="featured-img-wrapper">
+                <img src="{top_art['image_path']}" alt="{top_art['title']}">
+                <div class="featured-img-overlay"></div>
             </div>
-        </div>
-    </div>
-    """
-    
-    # Compile Grid Cards HTML
-    grid_html = ""
-    for idx, art in enumerate(grid_articles):
-        grid_html += f"""
-        <div class="post-card">
-            <div class="post-img-wrapper">
-                <a href="news/{art['id']}.html">
-                    <img src="{art['image_path']}" alt="{art['title']}" loading="lazy">
+            <div class="featured-content">
+                <a href="categories/{top_art['category_slug']}.html" class="tag {top_art['category_color_class']}">{top_art['category']}</a>
+                <h1 class="featured-title"><a href="news/{top_art['id']}.html">{top_art['title']}</a></h1>
+                <p class="featured-excerpt">{top_art['excerpt']}...</p>
+                <div class="meta-info">
+                    <span class="meta-author">{top_art['author']}</span>
+                    <span class="separator"></span>
+                    <span><i class="fa-regular fa-clock"></i> {top_art['date']}</span>
+                </div>
+            </div>
+        </div>"""
+
+        cards_html = ""
+        for art in next_three:
+            cards_html += f"""
+            <div class="post-card">
+                <div class="post-img-wrapper">
+                    <a href="news/{art['id']}.html">
+                        <img src="{art['image_path']}" alt="{art['title']}" loading="lazy">
+                    </a>
+                </div>
+                <div class="post-content">
+                    <a href="categories/{art['category_slug']}.html" class="tag {art['category_color_class']}">{art['category']}</a>
+                    <h3 class="post-title"><a href="news/{art['id']}.html">{art['title']}</a></h3>
+                    <p class="post-excerpt">{art['excerpt']}...</p>
+                    <div class="meta-info">
+                        <span class="meta-author">{art['author']}</span>
+                        <span class="separator"></span>
+                        <span style="font-size: 11px;"><i class="fa-regular fa-clock"></i> {art['date'].split(',')[0]}</span>
+                    </div>
+                </div>
+            </div>"""
+
+        active_cls = " active" if is_active else ""
+        return f"""
+        <div id="panel-{sport_key}" class="sport-panel{active_cls}">
+            {hero_card}
+            <div class="three-news-grid">
+                {cards_html}
+            </div>
+            <div class="leggi-altro-wrap">
+                <a href="categories/{cat_slug}.html" class="leggi-altro-btn">
+                    Leggi altro ({sport_label}) <i class="fa-solid fa-arrow-right"></i>
                 </a>
             </div>
-            <div class="post-content">
-                <a href="categories/{art['category_slug']}.html" class="tag {art['category_color_class']}">{art['category']}</a>
-                <h3 class="post-title"><a href="news/{art['id']}.html">{art['title']}</a></h3>
-                <p class="post-excerpt">{art['excerpt']}...</p>
-                <div class="meta-info">
-                    <span class="meta-author">{art['author']}</span>
-                    <span class="separator"></span>
-                    <span style="font-size: 11px;"><i class="fa-regular fa-clock"></i> {art['date'].split(',')[0]}</span>
-                </div>
-            </div>
-        </div>
-        """
-        if (idx + 1) == 4 or (idx + 1) == 10:
-            grid_html += f"""
-            <div class="post-card" style="display: flex; justify-content: center; align-items: center; background: transparent; box-shadow: none; min-height: 250px;">
-                <div style="width: 100%;">
-                    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1407325501734670" crossorigin="anonymous"></script>
-                    <ins class="adsbygoogle" style="display:block" data-ad-format="fluid" data-ad-layout-key="-ig+e-x-3t+ad" data-ad-client="ca-pub-1407325501734670" data-ad-slot="7409686928"></ins>
-                    <script>(adsbygoogle = window.adsbygoogle || []).push({{}});</script>
-                </div>
-            </div>
-            """
-        
-    sidebar_html = compile_popular_sidebar_root(db)
+        </div>"""
+
+    calcio_arts = [a for a in db if a["category_slug"] not in ("formula1", "wwe")]
+    f1_arts = [a for a in db if a["category_slug"] == "formula1"]
+    wwe_arts = [a for a in db if a["category_slug"] == "wwe"]
+
+    panels_html = (
+        build_sport_panel("calcio", "Calcio", "italian-football", calcio_arts, is_active=True)
+        + build_sport_panel("formula1", "Formula 1", "formula1", f1_arts, is_active=False)
+        + build_sport_panel("wwe", "WWE", "wwe", wwe_arts, is_active=False)
+    )
 
     ticker_items_html = ""
     for art in db[:10]:
@@ -658,12 +688,7 @@ def generate_homepage():
         ticker_items_html += f'<a href="news/{art["id"]}.html" class="ticker-item"><span class="ticker-badge {badge_cls}">{art["category"]}</span><span>{art["title"]}</span></a>'
     ticker_html = f'<div class="ticker-container"><div class="loop-track"><div class="loop-inner">{ticker_items_html}</div><div class="loop-inner" aria-hidden="true">{ticker_items_html}</div></div></div>'
 
-    # Load core structure and merge
-    # Build homepage OG image from hero article
     hero_og_img = f"https://italiansoccernewstoday.com/{hero['image_path']}"
-    hero_desc = hero.get('excerpt', 'Notizie in tempo reale su Calcio, Serie A, Calciomercato, Formula 1 e WWE.').strip()
-    if len(hero_desc) > 155:
-        hero_desc = hero_desc[:152] + '...'
 
     homepage_html = f"""<!DOCTYPE html>
 <html lang="it">
@@ -693,21 +718,9 @@ def generate_homepage():
     <meta name="twitter:image" content="{hero_og_img}">
     <meta name="twitter:site" content="@soccer_serie_A">
 
-    <!-- ===== JSON-LD WEBSITE SCHEMA ===== -->
-    <script type="application/ld+json">
-    {{
-      "@context": "https://schema.org",
-      "@type": "WebSite",
-      "name": "Italian Soccer News Today",
-      "url": "https://italiansoccernewstoday.com/",
-      "description": "Notizie in tempo reale su Calcio, Serie A, Calciomercato, Formula 1 e WWE.",
-      "potentialAction": {{"@type": "SearchAction", "target": "https://italiansoccernewstoday.com/?search={{search_term_string}}", "query-input": "required name=search_term_string"}}
-    }}
-    </script>
-
     <!-- ===== ASSETS ===== -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/style.css?v=3">
+    <link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
 
@@ -726,11 +739,9 @@ def generate_homepage():
     <!-- HEADER -->
     <header class="main-header" style="padding-top: 14px; padding-bottom: 12px;">
         <div class="container" style="display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;">
-            <!-- LOGO SX -->
             <a href="index.html" class="logo" style="display: flex; align-items: center; text-decoration: none; flex-shrink: 0;">
                 <img src="images/logo.webp" alt="Italian Soccer News Today" style="max-height: 76px; width: auto; object-fit: contain;">
             </a>
-            <!-- TITOLO CENTRO -->
             <div style="text-align: center; flex: 1;">
                 <div style="font-size: 22px; font-weight: 800; color: var(--text-primary); text-transform: uppercase; letter-spacing: 0.5px; line-height: 1.1;">Italian Soccer News Today</div>
                 <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Calcio • Formula 1 • WWE</div>
@@ -740,9 +751,6 @@ def generate_homepage():
                     <a href="categories/transfer-market.html" class="nav-link">Calciomercato</a>
                     <a href="categories/formula1.html" class="nav-link">Formula 1</a>
                     <a href="categories/wwe.html" class="nav-link">WWE</a>
-                    <a href="categories/inter.html" class="nav-link">Inter</a>
-                    <a href="categories/milan.html" class="nav-link">Milan</a>
-                    <a href="categories/juventus.html" class="nav-link">Juventus</a>
                 </nav>
             </div>
             <button class="mobile-toggle" id="menu-btn"><i class="fa-solid fa-bars"></i></button>
@@ -751,68 +759,44 @@ def generate_homepage():
 
     {ticker_html}
 
-    <!-- HERO SECTION -->
-    <section class="container hero-section">
-        <div class="section-title-wrapper" style="margin-top: 14px;">
-            <h2 class="section-title">Notizia in Primo Piano</h2>
-        </div>
-        {hero_html}
-    </section>
-
-    <!-- MAIN BODY LAYOUT -->
+    <!-- SINGLE-PAGE WHEEL HUB -->
     <main class="container">
-        <div class="main-layout">
-            <!-- News Grid -->
-            <section class="news-feed">
-                <div class="section-title-wrapper" style="margin-top: 0;">
-                    <h2 class="section-title">Ultime Notizie</h2>
-                </div>
-                
-                <div class="news-grid">
-                    {grid_html}
-                </div>
-            </section>
-
-            <!-- Sidebar -->
-            <aside class="sidebar">
-                <div class="sidebar-widget ruota-widget">
-                    <h3 class="widget-title">Ruota Sport</h3>
-                    <div class="ruota-container">
-                        <div class="ruota-pointer"></div>
-                        <div class="ruota" id="ruota">
-                            <svg viewBox="0 0 240 240" width="100%" height="100%" style="display:block;">
-                                <a href="categories/italian-football.html" style="cursor:pointer;">
-                                    <path d="M120,120 L120,0 A120,120 0 0,1 223.92,180 Z" fill="#1976D2" stroke="#ffffff" stroke-width="2"/>
-                                    <text x="176" y="88" fill="#ffffff" font-size="16" font-weight="800" text-anchor="middle" dominant-baseline="middle">Calcio</text>
-                                </a>
-                                <a href="categories/formula1.html" style="cursor:pointer;">
-                                    <path d="M120,120 L223.92,180 A120,120 0 0,1 16.08,180 Z" fill="#388E3C" stroke="#ffffff" stroke-width="2"/>
-                                    <text x="120" y="186" fill="#ffffff" font-size="16" font-weight="800" text-anchor="middle" dominant-baseline="middle">F1</text>
-                                </a>
-                                <a href="categories/wwe.html" style="cursor:pointer;">
-                                    <path d="M120,120 L16.08,180 A120,120 0 0,1 120,0 Z" fill="#D32F2F" stroke="#ffffff" stroke-width="2"/>
-                                    <text x="64" y="88" fill="#ffffff" font-size="16" font-weight="800" text-anchor="middle" dominant-baseline="middle">WWE</text>
-                                </a>
-                                <circle cx="120" cy="120" r="20" fill="#111827" stroke="#ffffff" stroke-width="3"/>
-                            </svg>
-                        </div>
-                    </div>
-                    <button type="button" class="ruota-btn" onclick="giraRuota()"><i class="fa-solid fa-rotate"></i> Gira la Ruota</button>
-                    <div class="ruota-links">
-                        <a href="categories/italian-football.html" class="calcio">Calcio</a>
-                        <a href="categories/formula1.html" class="f1">Formula 1</a>
-                        <a href="categories/wwe.html" class="wwe">WWE</a>
+        <div class="hub-header-row">
+            <div class="hub-wheel-box">
+                <div class="ruota-container">
+                    <div class="ruota-pointer"></div>
+                    <div class="ruota" id="ruota">
+                        <svg viewBox="0 0 240 240" width="100%" height="100%" style="display:block;">
+                            <g onclick="selectSport('calcio')" style="cursor:pointer;">
+                                <path d="M120,120 L120,0 A120,120 0 0,1 223.92,180 Z" fill="#1976D2" stroke="#ffffff" stroke-width="2"/>
+                                <text x="176" y="88" fill="#ffffff" font-size="16" font-weight="800" text-anchor="middle" dominant-baseline="middle">Calcio</text>
+                            </g>
+                            <g onclick="selectSport('formula1')" style="cursor:pointer;">
+                                <path d="M120,120 L223.92,180 A120,120 0 0,1 16.08,180 Z" fill="#388E3C" stroke="#ffffff" stroke-width="2"/>
+                                <text x="120" y="186" fill="#ffffff" font-size="16" font-weight="800" text-anchor="middle" dominant-baseline="middle">F1</text>
+                            </g>
+                            <g onclick="selectSport('wwe')" style="cursor:pointer;">
+                                <path d="M120,120 L16.08,180 A120,120 0 0,1 120,0 Z" fill="#D32F2F" stroke="#ffffff" stroke-width="2"/>
+                                <text x="64" y="88" fill="#ffffff" font-size="16" font-weight="800" text-anchor="middle" dominant-baseline="middle">WWE</text>
+                            </g>
+                            <circle cx="120" cy="120" r="20" fill="#111827" stroke="#ffffff" stroke-width="3"/>
+                        </svg>
                     </div>
                 </div>
-
-                <div class="sidebar-widget">
-                    <h3 class="widget-title">Più Lette</h3>
-                    <div class="popular-list">
-                        {sidebar_html}
+                <div class="hub-controls">
+                    <div style="font-size: 18px; font-weight: 800; color: var(--text-primary);">Scegli lo Sport o Gira la Ruota</div>
+                    <div style="font-size: 13px; color: var(--text-muted);">Clicca uno spicchio per vedere subito l'ultima notizia e le ultime 3 della categoria.</div>
+                    <div class="sport-tabs">
+                        <button type="button" id="tab-calcio" class="sport-tab calcio active" onclick="selectSport('calcio')">Calcio</button>
+                        <button type="button" id="tab-formula1" class="sport-tab f1" onclick="selectSport('formula1')">Formula 1</button>
+                        <button type="button" id="tab-wwe" class="sport-tab wwe" onclick="selectSport('wwe')">WWE</button>
+                        <button type="button" class="ruota-btn" onclick="giraRuota()"><i class="fa-solid fa-rotate"></i> Gira</button>
                     </div>
                 </div>
-            </aside>
+            </div>
         </div>
+
+        {panels_html}
     </main>
 
     <!-- FOOTER -->
@@ -852,12 +836,32 @@ def generate_homepage():
 
     <script src="js/main.js"></script>
     <script>
-        function giraRuota() {{
+        var wheelRotation = 0;
+        var sportAngles = {{ calcio: 300, formula1: 180, wwe: 60 }};
+        var sportOrder = ['calcio', 'formula1', 'wwe'];
+        var currentIdx = 0;
+
+        function selectSport(sport) {{
+            currentIdx = sportOrder.indexOf(sport);
+            if (currentIdx < 0) currentIdx = 0;
             var r = document.getElementById('ruota');
-            if (!r) return;
-            var deg = 720 + Math.floor(Math.random() * 360);
-            r.style.transform = 'rotate(' + deg + 'deg)';
+            if (r) {{
+                wheelRotation = (Math.floor(wheelRotation / 360) + 1) * 360 + sportAngles[sport];
+                r.style.transform = 'rotate(' + wheelRotation + 'deg)';
+            }}
+            document.querySelectorAll('.sport-panel').forEach(function(p) {{ p.classList.remove('active'); }});
+            document.querySelectorAll('.sport-tab').forEach(function(t) {{ t.classList.remove('active'); }});
+            var panel = document.getElementById('panel-' + sport);
+            var tab = document.getElementById('tab-' + sport);
+            if (panel) panel.classList.add('active');
+            if (tab) tab.classList.add('active');
         }}
+
+        function giraRuota() {{
+            currentIdx = (currentIdx + 1) % sportOrder.length;
+            selectSport(sportOrder[currentIdx]);
+        }}
+
         function googleTranslateElementInit() {{
             new google.translate.TranslateElement({{
                 pageLanguage: 'it',
@@ -985,7 +989,7 @@ def generate_category_pages():
 
     <!-- ===== ASSETS ===== -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="../css/style.css?v=3">
+    <link rel="stylesheet" href="../css/style.css?v=4">
 </head>
 <body>
 
