@@ -39,9 +39,18 @@ CATEGORY_MAP = {
     "milan": {"name": "Milan", "slug": "milan", "color": "cyan"},
     "juventus": {"name": "Juventus", "slug": "juventus", "color": "purple"},
     "calciomercato": {"name": "Calciomercato", "slug": "transfer-market", "color": "cyan"},
-    "calcio italiano": {"name": "Calcio Italiano", "slug": "italian-football", "color": "purple"},
+    "calcio italiano": {"name": "Calcio", "slug": "italian-football", "color": "purple"},
     "calcio estero": {"name": "Calcio Estero", "slug": "world-football", "color": "cyan"},
+    "formula 1": {"name": "Formula 1", "slug": "formula1", "color": "cyan"},
+    "wwe": {"name": "WWE", "slug": "wwe", "color": "purple"},
 }
+
+RSS_FEEDS = [
+    {"url": "https://www.gazzetta.it/dynamic-feed/rss/section/Calcio.xml", "category": "Calcio", "slug": "italian-football", "color": "purple", "author": "La Gazzetta dello Sport"},
+    {"url": "https://www.gazzetta.it/dynamic-feed/rss/section/Formula-1.xml", "category": "Formula 1", "slug": "formula1", "color": "cyan", "author": "Gazzetta F1"},
+    {"url": "https://www.formulapassion.it/feed", "category": "Formula 1", "slug": "formula1", "color": "cyan", "author": "FormulaPassion"},
+    {"url": "https://www.tuttowrestling.com/feed/", "category": "WWE", "slug": "wwe", "color": "purple", "author": "Tuttowrestling"},
+]
 
 def get_category_info(it_cat_name):
     """Maps Italian category names to category slugs and display names."""
@@ -324,8 +333,9 @@ def sync_latest_news():
             import time
             time.sleep(2)
             
-        print(f"\nSync complete. Added {new_articles_count} new articles.")
-        return new_articles_count > 0 or len(db) > 0 # Returns true if we have articles to build
+        print(f"\nBarzacom sync complete. Added {new_articles_count} new articles.")
+        rss_added = sync_rss_feeds(db, existing_urls)
+        return (new_articles_count + rss_added) > 0 or len(db) > 0 # Returns true if we have articles to build
         
     except Exception as e:
         print(f"Error during news synchronization: {e}")
@@ -333,6 +343,100 @@ def sync_latest_news():
         traceback.print_exc()
         
     return False
+
+def sync_rss_feeds(db, existing_urls, max_per_feed=3):
+    """Fetches latest Italian Calcio, Formula 1 and WWE articles from RSS feeds."""
+    added = 0
+    for feed in RSS_FEEDS:
+        try:
+            print(f"Fetching RSS feed: {feed['url']}")
+            resp = requests.get(feed["url"], headers=HEADERS, timeout=12)
+            if resp.status_code != 200:
+                print(f"RSS HTTP {resp.status_code} for {feed['url']}")
+                continue
+            root = ET.fromstring(resp.content)
+            items = root.findall(".//item")
+            feed_count = 0
+            for item in items:
+                if feed_count >= max_per_feed:
+                    break
+                link_el = item.find("link")
+                title_el = item.find("title")
+                if link_el is None or title_el is None or not link_el.text:
+                    continue
+                art_url = link_el.text.strip()
+                if not art_url or art_url in existing_urls:
+                    continue
+                title = (title_el.text or "").strip()
+                desc_el = item.find("description")
+                desc_raw = (desc_el.text or "") if desc_el is not None else ""
+                desc_soup = BeautifulSoup(desc_raw, "html.parser")
+                excerpt_text = desc_soup.get_text(" ", strip=True)
+                excerpt = excerpt_text[:200].strip()
+
+                content_el = item.find("{http://purl.org/rss/1.0/modules/content/}encoded")
+                body_raw = (content_el.text or "") if content_el is not None and content_el.text else desc_raw
+                body_soup = BeautifulSoup(body_raw, "html.parser")
+                for tag in body_soup.find_all(["script", "iframe"]):
+                    tag.decompose()
+                body_html = str(body_soup).strip()
+                if len(body_soup.get_text(strip=True)) < 40:
+                    body_html = f"<p>{excerpt_text or title}</p>"
+                body_html += f'<p style="margin-top:16px;font-size:13px;color:var(--text-muted);">Fonte: <a href="{art_url}" target="_blank" rel="noopener">{feed["author"]}</a></p>'
+
+                # Find image URL from enclosure, media:content, description img, or og:image
+                img_url = None
+                enc = item.find("enclosure")
+                if enc is not None and enc.get("url"):
+                    img_url = enc.get("url")
+                if not img_url:
+                    for tag_name in ["{http://search.yahoo.com/mrss/}content", "{http://search.yahoo.com/mrss/}thumbnail"]:
+                        media = item.find(tag_name)
+                        if media is not None and media.get("url"):
+                            img_url = media.get("url")
+                            break
+                if not img_url:
+                    img_in_desc = desc_soup.find("img") or body_soup.find("img")
+                    if img_in_desc and img_in_desc.get("src"):
+                        img_url = img_in_desc["src"]
+                if not img_url:
+                    try:
+                        page_r = requests.get(art_url, headers=HEADERS, timeout=8)
+                        if page_r.status_code == 200:
+                            ps = BeautifulSoup(page_r.text, "html.parser")
+                            og = ps.find("meta", property="og:image")
+                            if og and og.get("content"):
+                                img_url = og["content"]
+                    except Exception:
+                        pass
+
+                art_id = hashlib.md5(art_url.encode("utf-8")).hexdigest()[:12]
+                local_img = download_image(img_url, art_id)
+                date_str = datetime.now().strftime("%d %b %Y, %H:%M")
+
+                new_item = {
+                    "id": art_id,
+                    "original_url": art_url,
+                    "title": title,
+                    "excerpt": excerpt,
+                    "author": feed["author"],
+                    "author_avatar": "images/default-avatar.jpg",
+                    "date": date_str,
+                    "category": feed["category"],
+                    "category_slug": feed["slug"],
+                    "category_color_class": feed["color"],
+                    "image_path": local_img,
+                    "body_content": body_html,
+                }
+                db.insert(0, new_item)
+                existing_urls.add(art_url)
+                feed_count += 1
+                added += 1
+                save_db(db)
+        except Exception as e:
+            print(f"RSS feed error ({feed['url']}): {e}")
+    print(f"RSS sync complete. Added {added} new articles.")
+    return added
 
 # ==========================================
 # STATIC SITE GENERATION ENGINE
@@ -431,6 +535,16 @@ def generate_article_pages():
         page_html = page_html.replace("{canonical_url}", canonical_url)
         page_html = page_html.replace("{og_image_url}", og_image_url)
         page_html = page_html.replace("{published_iso}", published_iso)
+        for ph, target_slug in [
+            ("{active_inter}", "inter"),
+            ("{active_milan}", "milan"),
+            ("{active_juventus}", "juventus"),
+            ("{active_calciomercato}", "transfer-market"),
+            ("{active_calcio_italiano}", "italian-football"),
+            ("{active_formula1}", "formula1"),
+            ("{active_wwe}", "wwe"),
+        ]:
+            page_html = page_html.replace(ph, "active" if art["category_slug"] == target_slug else "")
         # ============================
 
         # Inject Google Ads dynamically for rendering
@@ -535,41 +649,47 @@ def generate_homepage():
             """
         
     sidebar_html = compile_popular_sidebar_root(db)
-    
+
+    ticker_items_html = ""
+    for art in db[:10]:
+        badge_cls = "f1" if art["category_slug"] == "formula1" else ("wwe" if art["category_slug"] == "wwe" else "")
+        ticker_items_html += f'<a href="news/{art["id"]}.html" class="ticker-item"><span class="ticker-badge {badge_cls}">{art["category"]}</span><span>{art["title"]}</span></a>'
+    ticker_html = f'<div class="ticker-container"><div class="loop-track"><div class="loop-inner">{ticker_items_html}</div><div class="loop-inner" aria-hidden="true">{ticker_items_html}</div></div></div>'
+
     # Load core structure and merge
     # Build homepage OG image from hero article
     hero_og_img = f"https://italiansoccernewstoday.com/{hero['image_path']}"
-    hero_desc = hero.get('excerpt', 'Latest Italian soccer news, transfer market updates and match results translated into English in real time.').strip()
+    hero_desc = hero.get('excerpt', 'Notizie in tempo reale su Calcio, Serie A, Calciomercato, Formula 1 e WWE.').strip()
     if len(hero_desc) > 155:
         hero_desc = hero_desc[:152] + '...'
 
     homepage_html = f"""<!DOCTYPE html>
-<html lang="en">
+<html lang="it">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <!-- ===== PRIMARY SEO ===== -->
-    <title>Italian Soccer News Today - Live Serie A & Transfer Market Updates in English</title>
-    <meta name="description" content="Live Italian soccer news, Serie A results, transfer market rumors and Calciomercato updates automatically translated into English from barzacom.it.">
+    <title>Italian Soccer News Today - Calcio, Formula 1 &amp; WWE</title>
+    <meta name="description" content="Notizie in tempo reale su Calcio, Serie A, Calciomercato, Formula 1 e WWE.">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://italiansoccernewstoday.com/">
 
     <!-- ===== OPEN GRAPH ===== -->
     <meta property="og:type" content="website">
-    <meta property="og:title" content="Italian Soccer News Today - Live Serie A & Transfer Updates">
-    <meta property="og:description" content="Live Italian soccer news, Serie A results, transfer market rumors and Calciomercato updates automatically translated into English.">
+    <meta property="og:title" content="Italian Soccer News Today - Calcio, Formula 1 &amp; WWE">
+    <meta property="og:description" content="Notizie in tempo reale su Calcio, Serie A, Calciomercato, Formula 1 e WWE.">
     <meta property="og:image" content="{hero_og_img}">
     <meta property="og:url" content="https://italiansoccernewstoday.com/">
     <meta property="og:site_name" content="Italian Soccer News Today">
-    <meta property="og:locale" content="en_US">
+    <meta property="og:locale" content="it_IT">
 
     <!-- ===== TWITTER / X CARDS ===== -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Italian Soccer News Today">
-    <meta name="twitter:description" content="Live Italian soccer news, transfers and Serie A results in English.">
+    <meta name="twitter:description" content="Notizie in tempo reale su Calcio, Formula 1 e WWE.">
     <meta name="twitter:image" content="{hero_og_img}">
-    <meta name="twitter:site" content="@ItalianSoccerEN">
+    <meta name="twitter:site" content="@soccer_serie_A">
 
     <!-- ===== JSON-LD WEBSITE SCHEMA ===== -->
     <script type="application/ld+json">
@@ -578,7 +698,7 @@ def generate_homepage():
       "@type": "WebSite",
       "name": "Italian Soccer News Today",
       "url": "https://italiansoccernewstoday.com/",
-      "description": "Live Italian soccer news translated into English from barzacom.it",
+      "description": "Notizie in tempo reale su Calcio, Serie A, Calciomercato, Formula 1 e WWE.",
       "potentialAction": {{"@type": "SearchAction", "target": "https://italiansoccernewstoday.com/?search={{search_term_string}}", "query-input": "required name=search_term_string"}}
     }}
     </script>
@@ -589,42 +709,50 @@ def generate_homepage():
 </head>
 <body>
 
+    <div class="top-utility-bar">
+        <div class="container top-utility-inner">
+            <div class="top-socials">
+                <span>Seguici:</span>
+                <a href="https://www.facebook.com/profile.php?id=61558921330568" target="_blank" aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></a>
+                <a href="https://x.com/soccer_serie_A" target="_blank" aria-label="X"><i class="fa-brands fa-x-twitter"></i></a>
+                <a href="https://www.instagram.com/italiansoccernewstoday/" target="_blank" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a>
+            </div>
+            <div id="google_translate_element"></div>
+        </div>
+    </div>
+
     <!-- HEADER -->
-    <header class="main-header" style="padding-top: 20px; padding-bottom: 10px;">
-        <div class="container" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+    <header class="main-header" style="padding-top: 14px; padding-bottom: 12px;">
+        <div class="container" style="display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;">
             <!-- LOGO SX -->
             <a href="index.html" class="logo" style="display: flex; align-items: center; text-decoration: none; flex-shrink: 0;">
-                <img src="images/logo.jpg" alt="Italian Soccer News Today" style="max-height: 70px; width: auto; object-fit: contain; border-radius: 5px;">
+                <img src="images/logo.webp" alt="Italian Soccer News Today" style="max-height: 76px; width: auto; object-fit: contain;">
             </a>
             <!-- TITOLO CENTRO -->
             <div style="text-align: center; flex: 1;">
-                <div style="font-size: 22px; font-weight: 800; color: var(--text-primary); text-transform: uppercase; letter-spacing: 1px; line-height: 1.1;">Italian Soccer News</div>
-                <div style="font-size: 20px; font-weight: 800; color: var(--accent-cyan); text-transform: uppercase; line-height: 1.1;">Today</div>
-                <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">by Barzacom.it</div>
-                <nav class="nav-menu" style="display: flex; gap: 15px; justify-content: center; flex-wrap: wrap; margin-top: 8px;">
+                <div style="font-size: 22px; font-weight: 800; color: var(--text-primary); text-transform: uppercase; letter-spacing: 0.5px; line-height: 1.1;">Italian Soccer News Today</div>
+                <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Calcio • Formula 1 • WWE</div>
+                <nav class="nav-menu" style="display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 10px;">
                     <a href="index.html" class="nav-link active">Home</a>
+                    <a href="categories/italian-football.html" class="nav-link">Calcio</a>
+                    <a href="categories/transfer-market.html" class="nav-link">Calciomercato</a>
+                    <a href="categories/formula1.html" class="nav-link">Formula 1</a>
+                    <a href="categories/wwe.html" class="nav-link">WWE</a>
                     <a href="categories/inter.html" class="nav-link">Inter</a>
                     <a href="categories/milan.html" class="nav-link">Milan</a>
                     <a href="categories/juventus.html" class="nav-link">Juventus</a>
-                    <a href="categories/transfer-market.html" class="nav-link">Transfer Market</a>
-                    <a href="categories/italian-football.html" class="nav-link">Italian Football</a>
-                    <a href="categories/world-football.html" class="nav-link">World Football</a>
                 </nav>
-            </div>
-            <!-- PUBBLICITA' DX -->
-            <div style="flex-shrink: 0; width: 300px; text-align: right;">
-                <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1407325501734670" crossorigin="anonymous"></script>
-                <ins class="adsbygoogle" style="display:inline-block;width:300px;height:90px" data-ad-client="ca-pub-1407325501734670" data-ad-slot="5027066162"></ins>
-                <script>(adsbygoogle = window.adsbygoogle || []).push({{}});</script>
             </div>
             <button class="mobile-toggle" id="menu-btn"><i class="fa-solid fa-bars"></i></button>
         </div>
     </header>
 
+    {ticker_html}
+
     <!-- HERO SECTION -->
     <section class="container hero-section">
-        <div class="section-title-wrapper" style="margin-top: 10px;">
-            <h2 class="section-title">Featured Story</h2>
+        <div class="section-title-wrapper" style="margin-top: 14px;">
+            <h2 class="section-title">Notizia in Primo Piano</h2>
         </div>
         {hero_html}
     </section>
@@ -635,7 +763,7 @@ def generate_homepage():
             <!-- News Grid -->
             <section class="news-feed">
                 <div class="section-title-wrapper" style="margin-top: 0;">
-                    <h2 class="section-title">Latest Headlines</h2>
+                    <h2 class="section-title">Ultime Notizie</h2>
                 </div>
                 
                 <div class="news-grid">
@@ -645,20 +773,29 @@ def generate_homepage():
 
             <!-- Sidebar -->
             <aside class="sidebar">
-                <div class="sidebar-widget">
-                    <h3 class="widget-title">Popular News</h3>
-                    <div class="popular-list">
-                        {sidebar_html}
+                <div class="sidebar-widget ruota-widget">
+                    <h3 class="widget-title">Ruota Sport</h3>
+                    <div class="ruota-container">
+                        <div class="ruota-pointer"></div>
+                        <div class="ruota" id="ruota">
+                            <div class="spicchio calcio" onclick="window.location.href='categories/italian-football.html'">Calcio</div>
+                            <div class="spicchio f1" onclick="window.location.href='categories/formula1.html'">F1</div>
+                            <div class="spicchio wwe" onclick="window.location.href='categories/wwe.html'">WWE</div>
+                        </div>
+                    </div>
+                    <button type="button" class="ruota-btn" onclick="giraRuota()"><i class="fa-solid fa-rotate"></i> Gira la Ruota</button>
+                    <div class="ruota-links">
+                        <a href="categories/italian-football.html" class="calcio">Calcio</a>
+                        <a href="categories/formula1.html" class="f1">Formula 1</a>
+                        <a href="categories/wwe.html" class="wwe">WWE</a>
                     </div>
                 </div>
 
-                <div class="sidebar-widget" style="text-align: center; background: linear-gradient(135deg, rgba(157, 78, 221, 0.1) 0%, rgba(0, 245, 212, 0.05) 100%);">
-                    <i class="fa-solid fa-paper-plane" style="font-size: 32px; color: var(--accent-cyan); margin-bottom: 15px;"></i>
-                    <h3 class="widget-title" style="border: none; padding: 0; margin-bottom: 10px; display: inline-block;">Barzacom Telegram</h3>
-                    <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 15px;">Join our official channel for real-time soccer transfers and breaking updates!</p>
-                    <a href="https://t.me/barzacomofficial" target="_blank" class="tag cyan" style="align-self: center; display: inline-flex; align-items: center; gap: 8px;">
-                        <i class="fa-brands fa-telegram"></i> Join Channel
-                    </a>
+                <div class="sidebar-widget">
+                    <h3 class="widget-title">Più Lette</h3>
+                    <div class="popular-list">
+                        {sidebar_html}
+                    </div>
                 </div>
             </aside>
         </div>
@@ -669,49 +806,53 @@ def generate_homepage():
         <div class="container">
             <div class="footer-grid">
                 <div class="footer-widget footer-about">
-                    <a href="index.html" class="logo" style="display: flex; align-items: center; gap: 15px; text-decoration: none; margin-bottom: 15px;">
-                        <img src="images/logo.jpg" alt="Italian Soccer News Today" style="max-height: 50px; width: auto; object-fit: contain; border-radius: 5px;">
-                        <div style="display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1;">
-                            <span style="font-size: 18px; font-weight: 800; color: var(--text-primary); text-transform: uppercase; letter-spacing: 1px; margin: 0;">Italian Soccer News</span>
-                            <span style="font-size: 16px; font-weight: 800; color: var(--accent-cyan); text-transform: uppercase; margin: 0;">Today</span>
-                            <span style="font-size: 11px; font-weight: 500; color: var(--text-muted); text-transform: lowercase; letter-spacing: 0.5px; margin-top: 4px;">by barzacom.it</span>
-                        </div>
+                    <a href="index.html" class="logo" style="display: inline-flex; align-items: center; gap: 12px; text-decoration: none; margin-bottom: 12px;">
+                        <img src="images/logo.webp" alt="Italian Soccer News Today" style="max-height: 48px; width: auto; object-fit: contain;">
                     </a>
-                    <p>Live soccer transfers, league results, and match reviews direct from Italian sources. Translated instantly and automatically into English.</p>
+                    <p>Notizie in tempo reale su Calcio, Serie A, Calciomercato, Formula 1 e WWE.</p>
                 </div>
                 <div class="footer-widget">
-                    <h3>Categories</h3>
+                    <h3>Categorie</h3>
                     <ul class="footer-links">
-                        <li><a href="categories/inter.html"><i class="fa-solid fa-chevron-right" style="font-size: 10px; margin-right: 8px; color: var(--accent-purple);"></i> Inter News</a></li>
-                        <li><a href="categories/milan.html"><i class="fa-solid fa-chevron-right" style="font-size: 10px; margin-right: 8px; color: var(--accent-purple);"></i> Milan News</a></li>
-                        <li><a href="categories/juventus.html"><i class="fa-solid fa-chevron-right" style="font-size: 10px; margin-right: 8px; color: var(--accent-purple);"></i> Juventus News</a></li>
-                        <li><a href="categories/transfer-market.html"><i class="fa-solid fa-chevron-right" style="font-size: 10px; margin-right: 8px; color: var(--accent-purple);"></i> Transfer Market</a></li>
+                        <li><a href="categories/italian-football.html">Calcio</a></li>
+                        <li><a href="categories/transfer-market.html">Calciomercato</a></li>
+                        <li><a href="categories/formula1.html">Formula 1</a></li>
+                        <li><a href="categories/wwe.html">WWE</a></li>
                     </ul>
                 </div>
                 <div class="footer-widget">
-                    <h3>Follow Us</h3>
+                    <h3>Seguici</h3>
                     <ul class="footer-links">
-                        <li><a href="#"><i class="fa-brands fa-x-twitter" style="margin-right: 8px; color: var(--accent-cyan);"></i> Twitter / X</a></li>
-                        <li><a href="#"><i class="fa-brands fa-facebook" style="margin-right: 8px; color: var(--accent-cyan);"></i> Facebook</a></li>
-                        <li><a href="#"><i class="fa-brands fa-instagram" style="margin-right: 8px; color: var(--accent-cyan);"></i> Instagram</a></li>
-                        <li><a href="https://t.me/barzacomofficial" target="_blank"><i class="fa-brands fa-telegram" style="margin-right: 8px; color: var(--accent-cyan);"></i> Telegram Channel</a></li>
+                        <li><a href="https://x.com/soccer_serie_A" target="_blank"><i class="fa-brands fa-x-twitter" style="margin-right: 8px;"></i> X / Twitter</a></li>
+                        <li><a href="https://www.facebook.com/profile.php?id=61558921330568" target="_blank"><i class="fa-brands fa-facebook" style="margin-right: 8px;"></i> Facebook</a></li>
+                        <li><a href="https://www.instagram.com/italiansoccernewstoday/" target="_blank"><i class="fa-brands fa-instagram" style="margin-right: 8px;"></i> Instagram</a></li>
                     </ul>
                 </div>
             </div>
             
             <div class="footer-bottom">
-                <p>&copy; 2026 Barzacom English. Automatically translated and updated in real-time from <a href="https://barzacom.it" target="_blank" style="color: var(--accent-purple); font-weight: 600;">barzacom.it</a>.</p>
-                <div class="footer-socials">
-                    <a href="#"><i class="fa-brands fa-facebook-f"></i></a>
-                    <a href="#"><i class="fa-brands fa-twitter"></i></a>
-                    <a href="#"><i class="fa-brands fa-instagram"></i></a>
-                    <a href="https://t.me/barzacomofficial" target="_blank"><i class="fa-brands fa-telegram"></i></a>
-                </div>
+                <p>&copy; 2026 Italian Soccer News Today — Calcio, Formula 1 &amp; WWE.</p>
             </div>
         </div>
     </footer>
 
     <script src="js/main.js"></script>
+    <script>
+        function giraRuota() {{
+            var r = document.getElementById('ruota');
+            if (!r) return;
+            var deg = 720 + Math.floor(Math.random() * 360);
+            r.style.transform = 'rotate(' + deg + 'deg)';
+        }}
+        function googleTranslateElementInit() {{
+            new google.translate.TranslateElement({{
+                pageLanguage: 'it',
+                includedLanguages: 'en,it,es,fr,de,pt',
+                layout: google.translate.TranslateElement.InlineLayout.SIMPLE
+            }}, 'google_translate_element');
+        }}
+    </script>
+    <script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
 </body>
 </html>
     """
@@ -802,20 +943,20 @@ def generate_category_pages():
         cat_desc = f"Latest {cat_info['name']} news, transfer rumours and match updates from Italy, translated into English in real time."
 
         category_page_html = f"""<!DOCTYPE html>
-<html lang="en">
+<html lang="it">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <!-- ===== PRIMARY SEO ===== -->
-    <title>{cat_info['name']} News - Italian Soccer News Today</title>
+    <title>{cat_info['name']} - Italian Soccer News Today</title>
     <meta name="description" content="{cat_desc}">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://italiansoccernewstoday.com/categories/{cat_info['slug']}.html">
 
     <!-- ===== OPEN GRAPH ===== -->
     <meta property="og:type" content="website">
-    <meta property="og:title" content="{cat_info['name']} News - Italian Soccer News Today">
+    <meta property="og:title" content="{cat_info['name']} - Italian Soccer News Today">
     <meta property="og:description" content="{cat_desc}">
     <meta property="og:image" content="{cat_og_img}">
     <meta property="og:url" content="https://italiansoccernewstoday.com/categories/{cat_info['slug']}.html">
@@ -823,10 +964,10 @@ def generate_category_pages():
 
     <!-- ===== TWITTER / X CARDS ===== -->
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="{cat_info['name']} News - Italian Soccer News Today">
+    <meta name="twitter:title" content="{cat_info['name']} - Italian Soccer News Today">
     <meta name="twitter:description" content="{cat_desc}">
     <meta name="twitter:image" content="{cat_og_img}">
-    <meta name="twitter:site" content="@ItalianSoccerEN">
+    <meta name="twitter:site" content="@soccer_serie_A">
 
     <!-- ===== ASSETS ===== -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -834,40 +975,44 @@ def generate_category_pages():
 </head>
 <body>
 
+    <div class="top-utility-bar">
+        <div class="container top-utility-inner">
+            <div class="top-socials">
+                <span>Seguici:</span>
+                <a href="https://www.facebook.com/profile.php?id=61558921330568" target="_blank" aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></a>
+                <a href="https://x.com/soccer_serie_A" target="_blank" aria-label="X"><i class="fa-brands fa-x-twitter"></i></a>
+                <a href="https://www.instagram.com/italiansoccernewstoday/" target="_blank" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a>
+            </div>
+            <div id="google_translate_element"></div>
+        </div>
+    </div>
+
     <!-- HEADER -->
-    <header class="main-header" style="padding-top: 20px; padding-bottom: 10px;">
-        <div class="container" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
-            <!-- LOGO SX -->
+    <header class="main-header" style="padding-top: 14px; padding-bottom: 12px;">
+        <div class="container" style="display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;">
             <a href="../index.html" class="logo" style="display: flex; align-items: center; text-decoration: none; flex-shrink: 0;">
-                <img src="../images/logo.jpg" alt="Italian Soccer News Today" style="max-height: 70px; width: auto; object-fit: contain; border-radius: 5px;">
+                <img src="../images/logo.webp" alt="Italian Soccer News Today" style="max-height: 76px; width: auto; object-fit: contain;">
             </a>
-            <!-- TITOLO CENTRO -->
             <div style="text-align: center; flex: 1;">
-                <div style="font-size: 22px; font-weight: 800; color: var(--text-primary); text-transform: uppercase; letter-spacing: 1px; line-height: 1.1;">Italian Soccer News</div>
-                <div style="font-size: 20px; font-weight: 800; color: var(--accent-cyan); text-transform: uppercase; line-height: 1.1;">Today</div>
-                <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">by Barzacom.it</div>
-                <nav class="nav-menu" style="display: flex; gap: 15px; justify-content: center; flex-wrap: wrap; margin-top: 8px;">
+                <div style="font-size: 22px; font-weight: 800; color: var(--text-primary); text-transform: uppercase; letter-spacing: 0.5px; line-height: 1.1;">Italian Soccer News Today</div>
+                <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Calcio • Formula 1 • WWE</div>
+                <nav class="nav-menu" style="display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 10px;">
                     <a href="../index.html" class="nav-link">Home</a>
+                    <a href="italian-football.html" class="nav-link {"active" if slug == "italian-football" else ""}">Calcio</a>
+                    <a href="transfer-market.html" class="nav-link {"active" if slug == "transfer-market" else ""}">Calciomercato</a>
+                    <a href="formula1.html" class="nav-link {"active" if slug == "formula1" else ""}">Formula 1</a>
+                    <a href="wwe.html" class="nav-link {"active" if slug == "wwe" else ""}">WWE</a>
                     <a href="inter.html" class="nav-link {"active" if slug == "inter" else ""}">Inter</a>
                     <a href="milan.html" class="nav-link {"active" if slug == "milan" else ""}">Milan</a>
                     <a href="juventus.html" class="nav-link {"active" if slug == "juventus" else ""}">Juventus</a>
-                    <a href="transfer-market.html" class="nav-link {"active" if slug == "transfer-market" else ""}">Transfer Market</a>
-                    <a href="italian-football.html" class="nav-link {"active" if slug == "italian-football" else ""}">Italian Football</a>
-                    <a href="world-football.html" class="nav-link {"active" if slug == "world-football" else ""}">World Football</a>
                 </nav>
-            </div>
-            <!-- PUBBLICITA' DX -->
-            <div style="flex-shrink: 0; width: 300px; text-align: right;">
-                <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1407325501734670" crossorigin="anonymous"></script>
-                <ins class="adsbygoogle" style="display:inline-block;width:300px;height:90px" data-ad-client="ca-pub-1407325501734670" data-ad-slot="5027066162"></ins>
-                <script>(adsbygoogle = window.adsbygoogle || []).push({{}});</script>
             </div>
             <button class="mobile-toggle" id="menu-btn"><i class="fa-solid fa-bars"></i></button>
         </div>
     </header>
 
     <!-- BREADCRUMBS -->
-    <div class="container" style="padding-top: 30px;">
+    <div class="container" style="padding-top: 24px;">
         <div class="breadcrumbs">
             <a href="../index.html">Home</a>
             <i class="fa-solid fa-chevron-right" style="font-size: 10px;"></i>
@@ -881,7 +1026,7 @@ def generate_category_pages():
             <!-- News Grid -->
             <section class="news-feed">
                 <div class="section-title-wrapper" style="margin-top: 0;">
-                    <h2 class="section-title">{cat_info['name']} Stories</h2>
+                    <h2 class="section-title">{cat_info['name']}</h2>
                 </div>
                 
                 <div class="news-grid">
@@ -891,20 +1036,29 @@ def generate_category_pages():
 
             <!-- Sidebar -->
             <aside class="sidebar">
-                <div class="sidebar-widget">
-                    <h3 class="widget-title">Popular News</h3>
-                    <div class="popular-list">
-                        {sidebar_html}
+                <div class="sidebar-widget ruota-widget">
+                    <h3 class="widget-title">Ruota Sport</h3>
+                    <div class="ruota-container">
+                        <div class="ruota-pointer"></div>
+                        <div class="ruota" id="ruota">
+                            <div class="spicchio calcio" onclick="window.location.href='italian-football.html'">Calcio</div>
+                            <div class="spicchio f1" onclick="window.location.href='formula1.html'">F1</div>
+                            <div class="spicchio wwe" onclick="window.location.href='wwe.html'">WWE</div>
+                        </div>
+                    </div>
+                    <button type="button" class="ruota-btn" onclick="giraRuota()"><i class="fa-solid fa-rotate"></i> Gira la Ruota</button>
+                    <div class="ruota-links">
+                        <a href="italian-football.html" class="calcio">Calcio</a>
+                        <a href="formula1.html" class="f1">Formula 1</a>
+                        <a href="wwe.html" class="wwe">WWE</a>
                     </div>
                 </div>
 
-                <div class="sidebar-widget" style="text-align: center; background: linear-gradient(135deg, rgba(157, 78, 221, 0.1) 0%, rgba(0, 245, 212, 0.05) 100%);">
-                    <i class="fa-solid fa-paper-plane" style="font-size: 32px; color: var(--accent-cyan); margin-bottom: 15px;"></i>
-                    <h3 class="widget-title" style="border: none; padding: 0; margin-bottom: 10px; display: inline-block;">Barzacom Telegram</h3>
-                    <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 15px;">Join our official channel for real-time soccer transfers and breaking updates!</p>
-                    <a href="https://t.me/barzacomofficial" target="_blank" class="tag cyan" style="align-self: center; display: inline-flex; align-items: center; gap: 8px;">
-                        <i class="fa-brands fa-telegram"></i> Join Channel
-                    </a>
+                <div class="sidebar-widget">
+                    <h3 class="widget-title">Più Lette</h3>
+                    <div class="popular-list">
+                        {sidebar_html}
+                    </div>
                 </div>
             </aside>
         </div>
@@ -915,49 +1069,53 @@ def generate_category_pages():
         <div class="container">
             <div class="footer-grid">
                 <div class="footer-widget footer-about">
-                    <a href="../index.html" class="logo" style="display: flex; align-items: center; gap: 15px; text-decoration: none; margin-bottom: 15px;">
-                        <img src="../images/logo.jpg" alt="Italian Soccer News Today" style="max-height: 50px; width: auto; object-fit: contain; border-radius: 5px;">
-                        <div style="display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1;">
-                            <span style="font-size: 18px; font-weight: 800; color: var(--text-primary); text-transform: uppercase; letter-spacing: 1px; margin: 0;">Italian Soccer News</span>
-                            <span style="font-size: 16px; font-weight: 800; color: var(--accent-cyan); text-transform: uppercase; margin: 0;">Today</span>
-                            <span style="font-size: 11px; font-weight: 500; color: var(--text-muted); text-transform: lowercase; letter-spacing: 0.5px; margin-top: 4px;">by barzacom.it</span>
-                        </div>
+                    <a href="../index.html" class="logo" style="display: inline-flex; align-items: center; gap: 12px; text-decoration: none; margin-bottom: 12px;">
+                        <img src="../images/logo.webp" alt="Italian Soccer News Today" style="max-height: 48px; width: auto; object-fit: contain;">
                     </a>
-                    <p>Live soccer transfers, league results, and match reviews direct from Italian sources. Translated instantly and automatically into English.</p>
+                    <p>Notizie in tempo reale su Calcio, Serie A, Calciomercato, Formula 1 e WWE.</p>
                 </div>
                 <div class="footer-widget">
-                    <h3>Categories</h3>
+                    <h3>Categorie</h3>
                     <ul class="footer-links">
-                        <li><a href="inter.html"><i class="fa-solid fa-chevron-right" style="font-size: 10px; margin-right: 8px; color: var(--accent-purple);"></i> Inter News</a></li>
-                        <li><a href="milan.html"><i class="fa-solid fa-chevron-right" style="font-size: 10px; margin-right: 8px; color: var(--accent-purple);"></i> Milan News</a></li>
-                        <li><a href="juventus.html"><i class="fa-solid fa-chevron-right" style="font-size: 10px; margin-right: 8px; color: var(--accent-purple);"></i> Juventus News</a></li>
-                        <li><a href="transfer-market.html"><i class="fa-solid fa-chevron-right" style="font-size: 10px; margin-right: 8px; color: var(--accent-purple);"></i> Transfer Market</a></li>
+                        <li><a href="italian-football.html">Calcio</a></li>
+                        <li><a href="transfer-market.html">Calciomercato</a></li>
+                        <li><a href="formula1.html">Formula 1</a></li>
+                        <li><a href="wwe.html">WWE</a></li>
                     </ul>
                 </div>
                 <div class="footer-widget">
-                    <h3>Follow Us</h3>
+                    <h3>Seguici</h3>
                     <ul class="footer-links">
-                        <li><a href="#"><i class="fa-brands fa-x-twitter" style="margin-right: 8px; color: var(--accent-cyan);"></i> Twitter / X</a></li>
-                        <li><a href="#"><i class="fa-brands fa-facebook" style="margin-right: 8px; color: var(--accent-cyan);"></i> Facebook</a></li>
-                        <li><a href="#"><i class="fa-brands fa-instagram" style="margin-right: 8px; color: var(--accent-cyan);"></i> Instagram</a></li>
-                        <li><a href="https://t.me/barzacomofficial" target="_blank"><i class="fa-brands fa-telegram" style="margin-right: 8px; color: var(--accent-cyan);"></i> Telegram Channel</a></li>
+                        <li><a href="https://x.com/soccer_serie_A" target="_blank"><i class="fa-brands fa-x-twitter" style="margin-right: 8px;"></i> X / Twitter</a></li>
+                        <li><a href="https://www.facebook.com/profile.php?id=61558921330568" target="_blank"><i class="fa-brands fa-facebook" style="margin-right: 8px;"></i> Facebook</a></li>
+                        <li><a href="https://www.instagram.com/italiansoccernewstoday/" target="_blank"><i class="fa-brands fa-instagram" style="margin-right: 8px;"></i> Instagram</a></li>
                     </ul>
                 </div>
             </div>
             
             <div class="footer-bottom">
-                <p>&copy; 2026 Barzacom English. Automatically translated and updated in real-time from <a href="https://barzacom.it" target="_blank" style="color: var(--accent-purple); font-weight: 600;">barzacom.it</a>.</p>
-                <div class="footer-socials">
-                    <a href="#"><i class="fa-brands fa-facebook-f"></i></a>
-                    <a href="#"><i class="fa-brands fa-twitter"></i></a>
-                    <a href="#"><i class="fa-brands fa-instagram"></i></a>
-                    <a href="https://t.me/barzacomofficial" target="_blank"><i class="fa-brands fa-telegram"></i></a>
-                </div>
+                <p>&copy; 2026 Italian Soccer News Today — Calcio, Formula 1 &amp; WWE.</p>
             </div>
         </div>
     </footer>
 
     <script src="../js/main.js"></script>
+    <script>
+        function giraRuota() {{
+            var r = document.getElementById('ruota');
+            if (!r) return;
+            var deg = 720 + Math.floor(Math.random() * 360);
+            r.style.transform = 'rotate(' + deg + 'deg)';
+        }}
+        function googleTranslateElementInit() {{
+            new google.translate.TranslateElement({{
+                pageLanguage: 'it',
+                includedLanguages: 'en,it,es,fr,de,pt',
+                layout: google.translate.TranslateElement.InlineLayout.SIMPLE
+            }}, 'google_translate_element');
+        }}
+    </script>
+    <script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
 </body>
 </html>
         """
