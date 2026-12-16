@@ -651,7 +651,7 @@ def generate_homepage():
     <header class="main-header" style="padding: 10px 0;">
         <div class="container header-compact">
             <a href="index.html" class="brand-group">
-                <img src="images/logo.webp" alt="Italian Soccer News Today" style="max-height: 54px; width: auto; object-fit: contain;">
+                <img src="images/logo.webp" alt="Italian Soccer News Today" style="max-height: 68px; width: auto; object-fit: contain;">
                 <div class="brand-text">
                     <h1 class="brand-title" style="margin:0;">Italian Soccer News Today</h1>
                     <span class="brand-sub">Calcio • Formula 1 • WWE</span>
@@ -928,7 +928,7 @@ def generate_category_pages():
     <header class="main-header" style="padding: 10px 0;">
         <div class="container header-compact">
             <a href="../index.html" class="brand-group">
-                <img src="../images/logo.webp" alt="Italian Soccer News Today" style="max-height: 54px; width: auto; object-fit: contain;">
+                <img src="../images/logo.webp" alt="Italian Soccer News Today" style="max-height: 68px; width: auto; object-fit: contain;">
                 <div class="brand-text">
                     <h1 class="brand-title" style="margin:0;">Italian Soccer News Today</h1>
                     <span class="brand-sub">Calcio • Formula 1 • WWE</span>
