@@ -49,8 +49,8 @@
     </script>
 
     <!-- ===== ASSETS ===== -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="../css/style.css?v=7">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="../css/style.css?v=8">
 </head>
 <body>
 
@@ -62,30 +62,35 @@
                 <a href="https://x.com/soccer_serie_A" target="_blank" aria-label="X"><i class="fa-brands fa-x-twitter"></i></a>
                 <a href="https://www.instagram.com/italiansoccernewstoday/" target="_blank" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a>
             </div>
+            <div class="lang-flags" aria-label="Seleziona lingua">
+                <button type="button" class="lang-btn active" onclick="setSiteLang('it', this)">&#127470;&#127481; IT</button>
+                <button type="button" class="lang-btn" onclick="setSiteLang('en', this)">&#127468;&#127463; EN</button>
+                <button type="button" class="lang-btn" onclick="setSiteLang('es', this)">&#127466;&#127480; ES</button>
+                <button type="button" class="lang-btn" onclick="setSiteLang('fr', this)">&#127467;&#127479; FR</button>
+                <button type="button" class="lang-btn" onclick="setSiteLang('de', this)">&#127465;&#127466; DE</button>
+                <button type="button" class="lang-btn" onclick="setSiteLang('pt', this)">&#127477;&#127481; PT</button>
+            </div>
             <div id="google_translate_element"></div>
         </div>
     </div>
 
     <!-- HEADER -->
-    <header class="main-header" style="padding-top: 14px; padding-bottom: 12px;">
-        <div class="container" style="display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;">
-            <a href="../index.html" class="logo" style="display: flex; align-items: center; text-decoration: none; flex-shrink: 0;">
-                <img src="../images/logo.webp" alt="Italian Soccer News Today" style="max-height: 76px; width: auto; object-fit: contain;">
+    <header class="main-header" style="padding: 10px 0;">
+        <div class="container header-compact">
+            <a href="../index.html" class="brand-group">
+                <img src="../images/logo.webp" alt="Italian Soccer News Today" style="max-height: 54px; width: auto; object-fit: contain;">
+                <div class="brand-text">
+                    <span class="brand-title">Italian Soccer News Today</span>
+                    <span class="brand-sub">Calcio • Formula 1 • WWE</span>
+                </div>
             </a>
-            <div style="text-align: center; flex: 1;">
-                <div style="font-size: 22px; font-weight: 800; color: var(--text-primary); text-transform: uppercase; letter-spacing: 0.5px; line-height: 1.1;">Italian Soccer News Today</div>
-                <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Calcio • Formula 1 • WWE</div>
-                <nav class="nav-menu" style="display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 10px;">
-                    <a href="../index.html" class="nav-link">Home</a>
-                    <a href="../categories/italian-football.html" class="nav-link ">Calcio</a>
-                    <a href="../categories/transfer-market.html" class="nav-link active">Calciomercato</a>
-                    <a href="../categories/formula1.html" class="nav-link ">Formula 1</a>
-                    <a href="../categories/wwe.html" class="nav-link ">WWE</a>
-                    <a href="../categories/inter.html" class="nav-link ">Inter</a>
-                    <a href="../categories/milan.html" class="nav-link ">Milan</a>
-                    <a href="../categories/juventus.html" class="nav-link ">Juventus</a>
-                </nav>
-            </div>
+            <nav class="nav-menu">
+                <a href="../index.html" class="nav-link">Home</a>
+                <a href="../categories/italian-football.html" class="nav-link ">Calcio</a>
+                <a href="../categories/transfer-market.html" class="nav-link active">Calciomercato</a>
+                <a href="../categories/formula1.html" class="nav-link ">Formula 1</a>
+                <a href="../categories/wwe.html" class="nav-link ">WWE</a>
+            </nav>
             <button class="mobile-toggle" id="menu-btn"><i class="fa-solid fa-bars"></i></button>
         </div>
     </header>
@@ -255,17 +260,23 @@
     </footer>
 
     <script>
-        function giraRuota(baseCat) {
-            var r = document.getElementById('ruota');
-            if (!r) return;
-            var deg = 720 + Math.floor(Math.random() * 360);
-            r.style.transform = 'rotate(' + deg + 'deg)';
+        function setSiteLang(lang, btn) {
+            document.querySelectorAll('.lang-btn').forEach(function(b) { b.classList.remove('active'); });
+            if (btn) btn.classList.add('active');
+            var combo = document.querySelector('select.goog-te-combo');
+            if (combo) {
+                combo.value = lang;
+                combo.dispatchEvent(new Event('change'));
+            } else {
+                document.cookie = 'googtrans=/it/' + lang + '; path=/';
+                location.reload();
+            }
         }
         function googleTranslateElementInit() {
             new google.translate.TranslateElement({
                 pageLanguage: 'it',
                 includedLanguages: 'en,it,es,fr,de,pt',
-                layout: google.translate.TranslateElement.InlineLayout.SIMPLE
+                autoDisplay: false
             }, 'google_translate_element');
         }
     </script>
