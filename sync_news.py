@@ -7,7 +7,6 @@ import time
 import xml.etree.ElementTree as ET
 import email.utils
 from bs4 import BeautifulSoup
-from deep_translator import GoogleTranslator
 from datetime import datetime
 
 # Global cache for translated strings to prevent redundant API calls
@@ -34,31 +33,26 @@ HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 }
 
-# Translation mappings for categories
+# Category mappings (Italian display names, keeping existing category slugs)
 CATEGORY_MAP = {
     "inter": {"name": "Inter", "slug": "inter", "color": "purple"},
     "milan": {"name": "Milan", "slug": "milan", "color": "cyan"},
     "juventus": {"name": "Juventus", "slug": "juventus", "color": "purple"},
-    "calciomercato": {"name": "Transfer Market", "slug": "transfer-market", "color": "cyan"},
-    "calcio italiano": {"name": "Italian Football", "slug": "italian-football", "color": "purple"},
-    "calcio estero": {"name": "World Football", "slug": "world-football", "color": "cyan"},
+    "calciomercato": {"name": "Calciomercato", "slug": "transfer-market", "color": "cyan"},
+    "calcio italiano": {"name": "Calcio Italiano", "slug": "italian-football", "color": "purple"},
+    "calcio estero": {"name": "Calcio Estero", "slug": "world-football", "color": "cyan"},
 }
 
 def get_category_info(it_cat_name):
-    """Maps Italian category names to English slugs and display names."""
+    """Maps Italian category names to category slugs and display names."""
     it_name_clean = it_cat_name.strip().lower()
     for key, info in CATEGORY_MAP.items():
         if key in it_name_clean:
             return info
     
-    # Fallback default translation
-    try:
-        en_name = GoogleTranslator(source="it", target="en").translate(it_cat_name)
-    except Exception:
-        en_name = it_cat_name
-    
-    slug = re.sub(r'[^a-z0-9]+', '-', en_name.lower()).strip('-')
-    return {"name": en_name, "slug": slug, "color": "cyan"}
+    clean_name = it_cat_name.strip()
+    slug = re.sub(r'[^a-z0-9]+', '-', clean_name.lower()).strip('-') or "news"
+    return {"name": clean_name, "slug": slug, "color": "cyan"}
 
 # ==========================================
 # DATABASE HELPER
@@ -118,68 +112,25 @@ def download_image(img_url, post_id):
 # TRANSLATION WRAPPER
 # ==========================================
 def safe_translate(text, source="it", target="en"):
-    """Wrapper around translator with fallback to avoid script failures."""
+    """Returns cleaned original Italian text (English translation disabled)."""
     if not text or text.strip() == "":
         return ""
-    text_clean = text.strip()
-    
-    # Check cache first to avoid redundant API calls
-    cache_key = f"{source}:{target}:{text_clean}"
-    if cache_key in TRANSLATION_CACHE:
-        return TRANSLATION_CACHE[cache_key]
-        
-    try:
-        # Sleep for 0.35 seconds before calling translator to prevent Google rate limits
-        time.sleep(0.35)
-        
-        if len(text_clean) > 4000:
-            # Chunk it if necessary, but articles usually aren't that huge per paragraph
-            chunks = [text_clean[i:i+3000] for i in range(0, len(text_clean), 3000)]
-            translated_chunks = []
-            for c in chunks:
-                res = GoogleTranslator(source=source, target=target).translate(c)
-                translated_chunks.append(res if res else c)
-                time.sleep(0.2)
-            result = " ".join(translated_chunks)
-        else:
-            res = GoogleTranslator(source=source, target=target).translate(text_clean)
-            result = res if res else text_clean
-            
-        TRANSLATION_CACHE[cache_key] = result
-        return result
-    except Exception as e:
-        print(f"Translation error for text '{text_clean[:50]}...': {e}")
-        return text_clean # Return original text on failure
+    return text.strip()
 
 
 
 def translate_html_body(html_content):
-    """Translates the text contents of HTML paragraphs, maintaining tags like strong, a, etc."""
+    """Cleans HTML body content in original Italian, removing promos/scripts and injecting ads."""
     if not html_content:
         return ""
         
     soup = BeautifulSoup(html_content, "html.parser")
     
-    # Translate paragraphs
+    # Remove promotional Telegram paragraphs
     for p in soup.find_all("p"):
         p_text = p.get_text().strip()
-        if p_text:
-            # Skip promotional Telegram messages
-            if "Telegram" in p_text or "clicca qui" in p_text or "entra nel nostro" in p_text:
-                p.decompose() # Remove the telegram pitch paragraphs from original site
-                continue
-                
-            # If paragraph contains links or formatting, we translate its inner text 
-            # while trying to keep it simple. Standard paragraph translation:
-            translated = safe_translate(p_text)
-            p.string = translated
-            
-    # Translate list items
-    for li in soup.find_all("li"):
-        li_text = li.get_text().strip()
-        if li_text:
-            translated = safe_translate(li_text)
-            li.string = translated
+        if p_text and ("Telegram" in p_text or "clicca qui" in p_text or "entra nel nostro" in p_text):
+            p.decompose()
             
     # Clean up empty tags and inline advertisements/social elements
     for script in soup.find_all("script"):
