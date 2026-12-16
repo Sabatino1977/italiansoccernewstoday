@@ -46,10 +46,12 @@ CATEGORY_MAP = {
 }
 
 RSS_FEEDS = [
-    {"url": "https://www.gazzetta.it/dynamic-feed/rss/section/Calcio.xml", "category": "Calcio", "slug": "italian-football", "color": "purple", "author": "La Gazzetta dello Sport"},
-    {"url": "https://www.gazzetta.it/dynamic-feed/rss/section/Formula-1.xml", "category": "Formula 1", "slug": "formula1", "color": "cyan", "author": "Gazzetta F1"},
-    {"url": "https://www.formulapassion.it/feed", "category": "Formula 1", "slug": "formula1", "color": "cyan", "author": "FormulaPassion"},
-    {"url": "https://www.tuttowrestling.com/feed/", "category": "WWE", "slug": "wwe", "color": "purple", "author": "Tuttowrestling"},
+    {"url": "https://www.gazzetta.it/dynamic-feed/rss/section/Calcio.xml", "category": "Calcio", "slug": "italian-football", "color": "purple", "author": "Redazione"},
+    {"url": "https://www.gazzetta.it/dynamic-feed/rss/section/Calciomercato.xml", "category": "Calciomercato", "slug": "transfer-market", "color": "cyan", "author": "Redazione"},
+    {"url": "https://www.calciomercato.it/feed/", "category": "Calciomercato", "slug": "transfer-market", "color": "cyan", "author": "Redazione"},
+    {"url": "https://www.gazzetta.it/dynamic-feed/rss/section/Formula-1.xml", "category": "Formula 1", "slug": "formula1", "color": "cyan", "author": "Redazione"},
+    {"url": "https://www.formulapassion.it/feed", "category": "Formula 1", "slug": "formula1", "color": "cyan", "author": "Redazione"},
+    {"url": "https://www.tuttowrestling.com/feed/", "category": "WWE", "slug": "wwe", "color": "purple", "author": "Redazione"},
 ]
 
 def get_category_info(it_cat_name):
@@ -201,155 +203,17 @@ def scrape_article_detail(url):
     return None, None
 
 def sync_latest_news():
-    """Checks homepage of barzacom.it for latest articles and processes new ones."""
-    print("Starting sync of latest news from barzacom.it...")
+    """Syncs latest Italian Calcio, Calciomercato, Formula 1, and WWE news from RSS feeds."""
+    print("Starting sync of latest Italian sports news...")
     db = load_db()
-    
-    # Store existing URLs to check duplicates easily
     existing_urls = {item["original_url"] for item in db}
-    
-    url = "https://www.barzacom.it/"
-    try:
-        response = requests.get(url, headers=HEADERS, timeout=15)
-        if response.status_code != 200:
-            print(f"Failed to fetch barzacom.it homepage: HTTP {response.status_code}")
-            return False
-            
-        soup = BeautifulSoup(response.text, "html.parser")
-        headings = soup.find_all(["h1", "h2", "h3"])
-        
-        new_articles_count = 0
-        MAX_NEW_ARTICLES_PER_RUN = 10
-        
-        for h in headings:
-            if new_articles_count >= MAX_NEW_ARTICLES_PER_RUN:
-                print(f"Reached per-run limit ({MAX_NEW_ARTICLES_PER_RUN} new articles). Stopping sync.")
-                break
-            # We want headings that contain article links
-            link_tag = h.find("a")
-            if not link_tag or not link_tag.get("href"):
-                continue
-                
-            article_url = link_tag["href"]
-            
-            # Ensure it is a valid article URL (contains '/news/')
-            if "/news/" not in article_url:
-                continue
-                
-            # Absolute URL check
-            if not article_url.startswith("http"):
-                article_url = "https://www.barzacom.it" + article_url
-                
-            if article_url in existing_urls:
-                continue # Already in database
-                
-            print(f"\n--- NEW ARTICLE DETECTED: {article_url} ---")
-            
-            # Find parent to extract metadata (Image, Category, Author, Description)
-            parent = h.parent
-            # If h is deep, traverse up to find article wrapper
-            for _ in range(3):
-                if parent and not (parent.name == "div" and any(cl in parent.get("class", []) for cl in ["col-md-6", "col-lg-4", "card", "home-numbered-left-col"])):
-                    parent = parent.parent
-                else:
-                    break
-            
-            if not parent:
-                parent = h.parent
-                
-            # Extract Image URL
-            img_tag = parent.find("img") if parent else None
-            img_url = img_tag.get("src") if img_tag else None
-            
-            # Extract Category (usually green uppercase text link)
-            cat_tag = parent.find("a", class_=re.compile("green|category|uppercase")) if parent else None
-            cat_name = cat_tag.get_text().strip() if cat_tag else "Calciomercato"
-            
-            # Extract Author
-            author_tag = parent.find("span", class_="author-name") if parent else None
-            author_name = author_tag.get_text().strip() if author_tag else "Redazione"
-            if "barzacom" in author_name.lower():
-                author_name = "Redazione"
-            
-            # Extract Excerpt
-            excerpt_tag = parent.find("p", class_=re.compile("paragraph-fonted|excerpt|desc")) if parent else None
-            excerpt = excerpt_tag.get_text().strip() if excerpt_tag else ""
-            if excerpt.endswith("..."):
-                excerpt = excerpt[:-3]
-            
-            # Create a unique ID for the article
-            # Using MD5 of URL to get a clean short safe string
-            article_id = hashlib.md5(article_url.encode("utf-8")).hexdigest()[:12]
-            
-            # 1. Fetch full article detail and high-quality image in Italian
-            body_it_html, detail_img_url = scrape_article_detail(article_url)
-            if not body_it_html:
-                print("Failed to scrape article detail body, skipping.")
-                continue
-                
-            # Prefer the high-quality detail page image over the homepage thumbnail placeholder
-            final_img_url = detail_img_url if detail_img_url else img_url
-            
-            # 2. Download Image locally
-            local_image_path = download_image(final_img_url, article_id)
-            
-            # 3. Translate contents to English
-            print(f"Translating title and meta for: {h.get_text().strip()}")
-            en_title = safe_translate(h.get_text().strip())
-            en_excerpt = safe_translate(excerpt)
-            en_author = safe_translate(author_name)
-            
-            cat_info = get_category_info(cat_name)
-            
-            print("Translating full body content...")
-            en_body_html = translate_html_body(body_it_html)
-            
-            # Create date string
-            date_str = datetime.now().strftime("%d %b %Y, %H:%M")
-            
-            # Save new article record
-            new_item = {
-                "id": article_id,
-                "original_url": article_url,
-                "title": en_title,
-                "excerpt": en_excerpt,
-                "author": en_author,
-                "author_avatar": "images/default-avatar.jpg", # Placeholder avatar
-                "date": date_str,
-                "category": cat_info["name"],
-                "category_slug": cat_info["slug"],
-                "category_color_class": cat_info["color"],
-                "image_path": local_image_path,
-                "body_content": en_body_html
-            }
-            
-            # Prepend to database so newest is first
-            db.insert(0, new_item)
-            existing_urls.add(article_url)
-            new_articles_count += 1
-            
-            # Save immediately to prevent loss if script interrupted
-            save_db(db)
-            
-            # Limit API rate slightly to be polite
-            import time
-            time.sleep(2)
-            
-        print(f"\nBarzacom sync complete. Added {new_articles_count} new articles.")
-        rss_added = sync_rss_feeds(db, existing_urls)
-        return (new_articles_count + rss_added) > 0 or len(db) > 0 # Returns true if we have articles to build
-        
-    except Exception as e:
-        print(f"Error during news synchronization: {e}")
-        import traceback
-        traceback.print_exc()
-        
-    return False
+    rss_added = sync_rss_feeds(db, existing_urls, max_per_feed=8)
+    return rss_added > 0 or len(db) > 0
 
 def clean_reworked_body(paragraphs):
     """Cleans and formats extracted paragraphs into standalone Italian editorial HTML."""
     blocked = ("cookie", "privacy", "abbonat", "newsletter", "registrat", "copyright", "©", "riproduzione riservata", "leggi anche", "tuttowrestling", "gazzetta", "formulapassion", "barzacom")
-    brand_re = re.compile(r"\b(la\s+gazzetta\s+dello\s+sport|gazzetta\.it|formulapassion\.it|formulapassion|tuttowrestling\.com|tuttowrestling|barzacom\.it|barzacom)\b", re.I)
+    brand_re = re.compile(r"\b(la\s+gazzetta\s+dello\s+sport|gazzetta\.it|formulapassion\.it|formulapassion|tuttowrestling\.com|tuttowrestling|calciomercato\.it|barzacom\.it|barzacom)\b", re.I)
     cleaned = []
     for p in paragraphs:
         txt = re.sub(r"\s+", " ", p).strip()
