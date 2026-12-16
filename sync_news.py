@@ -507,11 +507,9 @@ def generate_homepage():
 
         slides_html += f"""
         <div class="slide-item{active_cls}" data-idx="{idx}">
-            <a href="news/{main_art['id']}.html">
-                <img src="{main_art['image_path']}" alt="{main_art['title']}">
-            </a>
+            <img src="{main_art['image_path']}" alt="{main_art['title']}" onclick="window.location.href='news/{main_art['id']}.html'" style="cursor:pointer;">
             <div class="slide-overlay">
-                <div><a href="categories/{main_art['category_slug']}.html" class="tag {main_art['category_color_class']}">{label}</a></div>
+                <div><span class="tag {main_art['category_color_class']}">{label}</span></div>
                 <h2 class="slide-title"><a href="news/{main_art['id']}.html">{main_art['title']}</a></h2>
                 <p class="slide-excerpt">{main_art['excerpt'][:135]}...</p>
             </div>
@@ -549,13 +547,11 @@ def generate_homepage():
         for art in filtered[:3]:
             cards_html += f"""
             <div class="post-card">
-                <div class="post-img-wrapper">
-                    <a href="news/{art['id']}.html" aria-label="{art['title']}">
-                        <img src="{art['image_path']}" alt="{art['title']}" loading="lazy">
-                    </a>
+                <div class="post-img-wrapper" onclick="window.location.href='news/{art['id']}.html'" style="cursor:pointer;">
+                    <img src="{art['image_path']}" alt="{art['title']}" loading="lazy">
                 </div>
                 <div class="post-content">
-                    <a href="categories/{art['category_slug']}.html" class="tag {art['category_color_class']}">{art['category']}</a>
+                    <span class="tag {art['category_color_class']}">{art['category']}</span>
                     <h3 class="post-title"><a href="news/{art['id']}.html">{art['title']}</a></h3>
                     <p class="post-excerpt">{art['excerpt']}...</p>
                     <div class="meta-info">
@@ -694,18 +690,18 @@ def generate_homepage():
         <div class="container">
             <div class="footer-grid">
                 <div class="footer-widget footer-about">
-                    <a href="index.html" class="logo" style="display: inline-flex; align-items: center; gap: 12px; text-decoration: none; margin-bottom: 12px;">
+                    <div class="logo" style="display: inline-flex; align-items: center; gap: 12px; margin-bottom: 12px;">
                         <img src="images/logo.webp" alt="Italian Soccer News Today" style="max-height: 48px; width: auto; object-fit: contain;">
-                    </a>
+                    </div>
                     <p>Notizie in tempo reale su Calcio, Serie A, Calciomercato, Formula 1 e WWE.</p>
                 </div>
                 <div class="footer-widget">
                     <h3>Categorie</h3>
                     <ul class="footer-links">
-                        <li><a href="categories/italian-football.html">Calcio</a></li>
-                        <li><a href="categories/transfer-market.html">Calciomercato</a></li>
-                        <li><a href="categories/formula1.html">Formula 1</a></li>
-                        <li><a href="categories/wwe.html">WWE</a></li>
+                        <li><a href="categories/italian-football.html">Notizie Calcio</a></li>
+                        <li><a href="categories/transfer-market.html">Notizie Calciomercato</a></li>
+                        <li><a href="categories/formula1.html">Notizie Formula 1</a></li>
+                        <li><a href="categories/wwe.html">Notizie WWE</a></li>
                     </ul>
                 </div>
                 <div class="footer-widget">
