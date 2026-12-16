@@ -505,13 +505,14 @@ def generate_homepage():
         side_three = arts[1:4]
         active_cls = " active" if idx == 0 else ""
 
+        short_ex = main_art['excerpt'][:95].rsplit(' ', 1)[0].rstrip('.,;:!? ') + '.'
         slides_html += f"""
         <div class="slide-item{active_cls}" data-idx="{idx}">
             <img src="{main_art['image_path']}" alt="{main_art['title']}" onclick="window.location.href='news/{main_art['id']}.html'" style="cursor:pointer;">
             <div class="slide-overlay">
                 <div><span class="tag {main_art['category_color_class']}">{label}</span></div>
                 <h2 class="slide-title"><a href="news/{main_art['id']}.html">{main_art['title']}</a></h2>
-                <p class="slide-excerpt">{main_art['excerpt'][:135]}...</p>
+                <p class="slide-excerpt">{short_ex}</p>
             </div>
         </div>"""
 
@@ -545,6 +546,7 @@ def generate_homepage():
             filtered = arts
         cards_html = ""
         for art in filtered[:3]:
+            card_ex = art['excerpt'][:90].rsplit(' ', 1)[0].rstrip('.,;:!? ') + '.'
             cards_html += f"""
             <div class="post-card">
                 <div class="post-img-wrapper" onclick="window.location.href='news/{art['id']}.html'" style="cursor:pointer;">
@@ -553,7 +555,7 @@ def generate_homepage():
                 <div class="post-content">
                     <span class="tag {art['category_color_class']}">{art['category']}</span>
                     <h3 class="post-title"><a href="news/{art['id']}.html">{art['title']}</a></h3>
-                    <p class="post-excerpt">{art['excerpt']}...</p>
+                    <p class="post-excerpt">{card_ex}</p>
                     <div class="meta-info">
                         <span class="meta-author">{art['author']}</span>
                         <span class="separator"></span>
