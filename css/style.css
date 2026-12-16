@@ -1207,3 +1207,78 @@ ul {
         display: none;
     }
 }
+
+/* ==========================================
+   TRUE LEFT-EDGE HALF WHEEL + SPORT GRAPHICS (v6)
+   ========================================== */
+.split-wheel-layout.full-left-edge {
+    display: grid;
+    grid-template-columns: 275px 1fr;
+    gap: 28px;
+    align-items: start;
+    width: 100%;
+    max-width: 1420px;
+    margin: 24px auto 36px 0;
+    padding-left: 0;
+    padding-right: 24px;
+}
+
+.split-wheel-layout.full-left-edge .left-wheel-col {
+    position: sticky;
+    top: 90px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+}
+
+.split-wheel-layout.full-left-edge .half-wheel-stage {
+    width: 275px;
+    height: 500px;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.split-wheel-layout.full-left-edge .ruota-big {
+    width: 480px;
+    height: 480px;
+    margin-left: -240px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    border: 8px solid #111827;
+    overflow: hidden;
+    transform: rotate(30deg);
+    transition: transform 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: 0 16px 40px rgba(17, 24, 39, 0.28);
+    background: #111827;
+}
+
+.split-wheel-layout.full-left-edge .sport-tabs {
+    padding-left: 16px;
+}
+
+@media (max-width: 980px) {
+    .split-wheel-layout.full-left-edge {
+        grid-template-columns: 1fr;
+        padding: 0 16px;
+    }
+    .split-wheel-layout.full-left-edge .left-wheel-col {
+        align-items: center;
+        position: static;
+    }
+    .split-wheel-layout.full-left-edge .half-wheel-stage {
+        width: 260px;
+        height: 260px;
+        justify-content: center;
+    }
+    .split-wheel-layout.full-left-edge .ruota-big {
+        width: 240px;
+        height: 240px;
+        margin-left: 0;
+    }
+    .split-wheel-layout.full-left-edge .sport-tabs {
+        padding-left: 0;
+    }
+}
