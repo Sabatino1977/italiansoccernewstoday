@@ -505,7 +505,7 @@ def generate_homepage():
         side_three = arts[1:4]
         active_cls = " active" if idx == 0 else ""
 
-        short_ex = main_art['excerpt'][:95].rsplit(' ', 1)[0].rstrip('.,;:!? ') + '.'
+        short_ex = main_art['excerpt'][:190].rstrip('.,;:!? ') + '.'
         slides_html += f"""
         <div class="slide-item{active_cls}" data-idx="{idx}">
             <img src="{main_art['image_path']}" alt="{main_art['title']}" onclick="window.location.href='news/{main_art['id']}.html'" style="cursor:pointer;">
@@ -546,7 +546,7 @@ def generate_homepage():
             filtered = arts
         cards_html = ""
         for art in filtered[:3]:
-            card_ex = art['excerpt'][:90].rsplit(' ', 1)[0].rstrip('.,;:!? ') + '.'
+            card_ex = art['excerpt'][:195].rstrip('.,;:!? ') + '.'
             cards_html += f"""
             <div class="post-card">
                 <div class="post-img-wrapper" onclick="window.location.href='news/{art['id']}.html'" style="cursor:pointer;">
