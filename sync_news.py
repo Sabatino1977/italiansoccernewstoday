@@ -534,18 +534,23 @@ def generate_homepage():
         <div class="side-stack-group{active_cls}" data-idx="{idx}">
             <div class="side-stack-header">
                 <span>Ultime {label}</span>
-                <a href="categories/{cat_slug}.html" style="font-size:12px;color:#1976D2;">Vedi tutte &rarr;</a>
+                <a href="categories/{cat_slug}.html" style="font-size:12px;color:#1976D2;">Archivio {label} &rarr;</a>
             </div>
             {stack_cards}
         </div>"""
 
-    def build_cascade_section(title, badge_color, cat_slug, arts):
+    slider_used_ids = {arts[0]["id"] for _, _, arts in slide_groups if arts}
+
+    def build_cascade_section(title, link_label, badge_color, cat_slug, arts):
+        filtered = [a for a in arts if a["id"] not in slider_used_ids]
+        if len(filtered) < 3:
+            filtered = arts
         cards_html = ""
-        for art in arts[:3]:
+        for art in filtered[:3]:
             cards_html += f"""
             <div class="post-card">
                 <div class="post-img-wrapper">
-                    <a href="news/{art['id']}.html">
+                    <a href="news/{art['id']}.html" aria-label="{art['title']}">
                         <img src="{art['image_path']}" alt="{art['title']}" loading="lazy">
                     </a>
                 </div>
@@ -564,7 +569,7 @@ def generate_homepage():
         <section class="cascade-section">
             <div class="section-header-bar" style="border-bottom-color: {badge_color};">
                 <h2><span style="display:inline-block;width:10px;height:24px;border-radius:4px;background:{badge_color};"></span> {title}</h2>
-                <a href="categories/{cat_slug}.html">Leggi tutte &rarr;</a>
+                <a href="categories/{cat_slug}.html">{link_label} &rarr;</a>
             </div>
             <div class="cascade-grid">
                 {cards_html}
@@ -573,9 +578,9 @@ def generate_homepage():
 
     calcio_mercato_arts = pick_group(calcio_arts, mercato_arts)
     cascade_html = (
-        build_cascade_section("Calcio &amp; Calciomercato", "#1976D2", "italian-football", calcio_mercato_arts)
-        + build_cascade_section("Formula 1", "#388E3C", "formula1", f1_arts)
-        + build_cascade_section("WWE", "#D32F2F", "wwe", wwe_arts)
+        build_cascade_section("Calcio &amp; Calciomercato", "Tutte le news di Calcio", "#1976D2", "italian-football", calcio_mercato_arts)
+        + build_cascade_section("Formula 1", "Tutte le news di Formula 1", "#388E3C", "formula1", f1_arts)
+        + build_cascade_section("WWE", "Tutte le news di WWE", "#D32F2F", "wwe", wwe_arts)
     )
 
     ticker_items_html = ""
@@ -615,6 +620,8 @@ def generate_homepage():
     <meta name="twitter:site" content="@soccer_serie_A">
 
     <!-- ===== ASSETS ===== -->
+    <link rel="icon" type="image/webp" href="images/logo.webp">
+    <link rel="apple-touch-icon" href="images/logo.webp">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <link rel="stylesheet" href="css/style.css?v=8">
 </head>
@@ -646,7 +653,7 @@ def generate_homepage():
             <a href="index.html" class="brand-group">
                 <img src="images/logo.webp" alt="Italian Soccer News Today" style="max-height: 54px; width: auto; object-fit: contain;">
                 <div class="brand-text">
-                    <span class="brand-title">Italian Soccer News Today</span>
+                    <h1 class="brand-title" style="margin:0;">Italian Soccer News Today</h1>
                     <span class="brand-sub">Calcio • Formula 1 • WWE</span>
                 </div>
             </a>
@@ -890,6 +897,8 @@ def generate_category_pages():
     <meta name="twitter:site" content="@soccer_serie_A">
 
     <!-- ===== ASSETS ===== -->
+    <link rel="icon" type="image/webp" href="../images/logo.webp">
+    <link rel="apple-touch-icon" href="../images/logo.webp">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <link rel="stylesheet" href="../css/style.css?v=8">
 </head>
@@ -921,7 +930,7 @@ def generate_category_pages():
             <a href="../index.html" class="brand-group">
                 <img src="../images/logo.webp" alt="Italian Soccer News Today" style="max-height: 54px; width: auto; object-fit: contain;">
                 <div class="brand-text">
-                    <span class="brand-title">Italian Soccer News Today</span>
+                    <h1 class="brand-title" style="margin:0;">Italian Soccer News Today</h1>
                     <span class="brand-sub">Calcio • Formula 1 • WWE</span>
                 </div>
             </a>
