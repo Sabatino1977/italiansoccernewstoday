@@ -809,8 +809,16 @@ ul {
     color: #60a5fa;
 }
 
-.tag.purple, .tag.cyan {
+.tag.purple {
+    background: #1976D2 !important;
     color: #ffffff !important;
+    border-color: #1976D2 !important;
+}
+
+.tag.cyan {
+    background: #D32F2F !important;
+    color: #ffffff !important;
+    border-color: #D32F2F !important;
 }
 
 /* Ticker animato delle notizie */
