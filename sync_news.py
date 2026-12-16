@@ -605,7 +605,7 @@ def generate_article_pages():
     print(f"Generated {len(db)} article pages.")
 
 def generate_homepage():
-    """Compiles single-page index.html with rotating sport wheel showing 1 hero + 3 latest + Leggi altro per sport."""
+    """Compiles index.html with central Hero Slider (Calcio, Calciomercato, F1, WWE), 3 stacked side news per slide, and 3 cascading sport sections."""
     print("Compiling homepage index.html...")
     db = load_db()
     if not db:
@@ -614,31 +614,74 @@ def generate_homepage():
 
     hero = db[0]
 
-    def build_sport_panel(sport_key, sport_label, cat_slug, articles, is_active=False):
-        if not articles:
-            articles = db[:4]
-        top_art = articles[0]
-        next_three = articles[1:4]
-        hero_card = f"""
-        <div class="featured-card">
-            <div class="featured-img-wrapper">
-                <img src="{top_art['image_path']}" alt="{top_art['title']}">
-                <div class="featured-img-overlay"></div>
-            </div>
-            <div class="featured-content">
-                <a href="categories/{top_art['category_slug']}.html" class="tag {top_art['category_color_class']}">{top_art['category']}</a>
-                <h1 class="featured-title"><a href="news/{top_art['id']}.html">{top_art['title']}</a></h1>
-                <p class="featured-excerpt">{top_art['excerpt']}...</p>
-                <div class="meta-info">
-                    <span class="meta-author">{top_art['author']}</span>
-                    <span class="separator"></span>
-                    <span><i class="fa-regular fa-clock"></i> {top_art['date']}</span>
-                </div>
+    calcio_arts = [a for a in db if a["category_slug"] not in ("formula1", "wwe", "transfer-market")]
+    mercato_arts = [a for a in db if a["category_slug"] == "transfer-market"]
+    f1_arts = [a for a in db if a["category_slug"] == "formula1"]
+    wwe_arts = [a for a in db if a["category_slug"] == "wwe"]
+
+    # Fallbacks if any category has fewer than 4 articles
+    def pick_group(primary, fallback):
+        seen = set()
+        out = []
+        for a in primary + fallback:
+            if a["id"] not in seen:
+                seen.add(a["id"])
+                out.append(a)
+        return out
+
+    slide_groups = [
+        ("Calcio", "italian-football", pick_group(calcio_arts, db)),
+        ("Calciomercato", "transfer-market", pick_group(mercato_arts, calcio_arts or db)),
+        ("Formula 1", "formula1", pick_group(f1_arts, db)),
+        ("WWE", "wwe", pick_group(wwe_arts, db)),
+    ]
+
+    slides_html = ""
+    dots_html = ""
+    side_groups_html = ""
+
+    for idx, (label, cat_slug, arts) in enumerate(slide_groups):
+        main_art = arts[0]
+        side_three = arts[1:4]
+        active_cls = " active" if idx == 0 else ""
+
+        slides_html += f"""
+        <div class="slide-item{active_cls}" data-idx="{idx}">
+            <a href="news/{main_art['id']}.html">
+                <img src="{main_art['image_path']}" alt="{main_art['title']}">
+            </a>
+            <div class="slide-overlay">
+                <div><a href="categories/{main_art['category_slug']}.html" class="tag {main_art['category_color_class']}">{label}</a></div>
+                <h2 class="slide-title"><a href="news/{main_art['id']}.html">{main_art['title']}</a></h2>
+                <p class="slide-excerpt">{main_art['excerpt'][:135]}...</p>
             </div>
         </div>"""
 
+        dots_html += f'<button type="button" class="slider-dot{active_cls}" onclick="goToSlide({idx})">{label}</button>'
+
+        stack_cards = ""
+        for s_art in side_three:
+            stack_cards += f"""
+            <a href="news/{s_art['id']}.html" class="side-stack-card">
+                <img src="{s_art['image_path']}" alt="{s_art['title']}" loading="lazy">
+                <div>
+                    <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--accent-purple);margin-bottom:3px;">{s_art['category']}</div>
+                    <div class="side-stack-title">{s_art['title']}</div>
+                </div>
+            </a>"""
+
+        side_groups_html += f"""
+        <div class="side-stack-group{active_cls}" data-idx="{idx}">
+            <div class="side-stack-header">
+                <span>Ultime {label}</span>
+                <a href="categories/{cat_slug}.html" style="font-size:12px;color:#1976D2;">Vedi tutte &rarr;</a>
+            </div>
+            {stack_cards}
+        </div>"""
+
+    def build_cascade_section(title, badge_color, cat_slug, arts):
         cards_html = ""
-        for art in next_three:
+        for art in arts[:3]:
             cards_html += f"""
             <div class="post-card">
                 <div class="post-img-wrapper">
@@ -657,29 +700,22 @@ def generate_homepage():
                     </div>
                 </div>
             </div>"""
-
-        active_cls = " active" if is_active else ""
         return f"""
-        <div id="panel-{sport_key}" class="sport-panel{active_cls}">
-            {hero_card}
-            <div class="three-news-grid">
+        <section class="cascade-section">
+            <div class="section-header-bar" style="border-bottom-color: {badge_color};">
+                <h2><span style="display:inline-block;width:10px;height:24px;border-radius:4px;background:{badge_color};"></span> {title}</h2>
+                <a href="categories/{cat_slug}.html">Leggi tutte &rarr;</a>
+            </div>
+            <div class="cascade-grid">
                 {cards_html}
             </div>
-            <div class="leggi-altro-wrap">
-                <a href="categories/{cat_slug}.html" class="leggi-altro-btn">
-                    Leggi altro ({sport_label}) <i class="fa-solid fa-arrow-right"></i>
-                </a>
-            </div>
-        </div>"""
+        </section>"""
 
-    calcio_arts = [a for a in db if a["category_slug"] not in ("formula1", "wwe")]
-    f1_arts = [a for a in db if a["category_slug"] == "formula1"]
-    wwe_arts = [a for a in db if a["category_slug"] == "wwe"]
-
-    panels_html = (
-        build_sport_panel("calcio", "Calcio", "italian-football", calcio_arts, is_active=True)
-        + build_sport_panel("formula1", "Formula 1", "formula1", f1_arts, is_active=False)
-        + build_sport_panel("wwe", "WWE", "wwe", wwe_arts, is_active=False)
+    calcio_mercato_arts = pick_group(calcio_arts, mercato_arts)
+    cascade_html = (
+        build_cascade_section("Calcio &amp; Calciomercato", "#1976D2", "italian-football", calcio_mercato_arts)
+        + build_cascade_section("Formula 1", "#388E3C", "formula1", f1_arts)
+        + build_cascade_section("WWE", "#D32F2F", "wwe", wwe_arts)
     )
 
     ticker_items_html = ""
@@ -720,7 +756,7 @@ def generate_homepage():
 
     <!-- ===== ASSETS ===== -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/style.css?v=6">
+    <link rel="stylesheet" href="css/style.css?v=7">
 </head>
 <body>
 
@@ -759,89 +795,23 @@ def generate_homepage():
 
     {ticker_html}
 
-    <!-- SINGLE-PAGE LEFT-EDGE HALF WHEEL + RIGHT NEWS SPLIT -->
-    <main>
-        <div class="split-wheel-layout full-left-edge">
-            <aside class="left-wheel-col">
-                <div class="half-wheel-stage">
-                    <div class="half-wheel-pointer"></div>
-                    <div class="ruota-big" id="ruota">
-                        <svg viewBox="0 0 240 240" width="100%" height="100%" style="display:block;">
-                            <defs>
-                                <linearGradient id="grad-calcio" x1="0" y1="0" x2="1" y2="1">
-                                    <stop offset="0%" stop-color="#0d47a1"/>
-                                    <stop offset="100%" stop-color="#2196f3"/>
-                                </linearGradient>
-                                <linearGradient id="grad-f1" x1="0" y1="0" x2="1" y2="1">
-                                    <stop offset="0%" stop-color="#1b5e20"/>
-                                    <stop offset="100%" stop-color="#43a047"/>
-                                </linearGradient>
-                                <linearGradient id="grad-wwe" x1="0" y1="0" x2="1" y2="1">
-                                    <stop offset="0%" stop-color="#8e0000"/>
-                                    <stop offset="100%" stop-color="#e53935"/>
-                                </linearGradient>
-                                <pattern id="checkered" width="12" height="12" patternUnits="userSpaceOnUse">
-                                    <rect width="6" height="6" fill="rgba(255,255,255,0.12)"/>
-                                    <rect x="6" y="6" width="6" height="6" fill="rgba(255,255,255,0.12)"/>
-                                </pattern>
-                            </defs>
-                            <!-- CALCIO SLICE -->
-                            <g onclick="selectSport('calcio')" style="cursor:pointer;">
-                                <path d="M120,120 L120,0 A120,120 0 0,1 223.92,180 Z" fill="url(#grad-calcio)" stroke="#ffffff" stroke-width="2.5"/>
-                                <!-- Soccer ball icon -->
-                                <g transform="translate(166, 56)">
-                                    <circle cx="0" cy="0" r="14" fill="#ffffff" stroke="#0d47a1" stroke-width="1.5"/>
-                                    <polygon points="0,-6 6,-2 4,5 -4,5 -6,-2" fill="#111827"/>
-                                    <line x1="0" y1="-6" x2="0" y2="-14" stroke="#111827" stroke-width="1.4"/>
-                                    <line x1="6" y1="-2" x2="13" y2="-5" stroke="#111827" stroke-width="1.4"/>
-                                    <line x1="-6" y1="-2" x2="-13" y2="-5" stroke="#111827" stroke-width="1.4"/>
-                                    <line x1="4" y1="5" x2="9" y2="11" stroke="#111827" stroke-width="1.4"/>
-                                    <line x1="-4" y1="5" x2="-9" y2="11" stroke="#111827" stroke-width="1.4"/>
-                                </g>
-                                <text x="176" y="96" fill="#ffffff" font-size="14" font-weight="900" letter-spacing="0.8" text-anchor="middle">CALCIO</text>
-                            </g>
-                            <!-- FORMULA 1 SLICE -->
-                            <g onclick="selectSport('formula1')" style="cursor:pointer;">
-                                <path d="M120,120 L223.92,180 A120,120 0 0,1 16.08,180 Z" fill="url(#grad-f1)" stroke="#ffffff" stroke-width="2.5"/>
-                                <path d="M120,120 L223.92,180 A120,120 0 0,1 16.08,180 Z" fill="url(#checkered)"/>
-                                <!-- F1 racing car icon -->
-                                <g transform="translate(120, 174)">
-                                    <rect x="-20" y="-4" width="40" height="8" rx="4" fill="#ffffff"/>
-                                    <rect x="-24" y="-7" width="6" height="14" rx="2" fill="#111827"/>
-                                    <rect x="18" y="-7" width="6" height="14" rx="2" fill="#111827"/>
-                                    <circle cx="-11" cy="-8" r="4" fill="#111827" stroke="#fff" stroke-width="1"/>
-                                    <circle cx="-11" cy="8" r="4" fill="#111827" stroke="#fff" stroke-width="1"/>
-                                    <circle cx="11" cy="-8" r="4" fill="#111827" stroke="#fff" stroke-width="1"/>
-                                    <circle cx="11" cy="8" r="4" fill="#111827" stroke="#fff" stroke-width="1"/>
-                                </g>
-                                <text x="120" y="204" fill="#ffffff" font-size="13" font-weight="900" letter-spacing="0.8" text-anchor="middle">FORMULA 1</text>
-                            </g>
-                            <!-- WWE SLICE -->
-                            <g onclick="selectSport('wwe')" style="cursor:pointer;">
-                                <path d="M120,120 L16.08,180 A120,120 0 0,1 120,0 Z" fill="url(#grad-wwe)" stroke="#ffffff" stroke-width="2.5"/>
-                                <!-- Championship belt / star icon -->
-                                <g transform="translate(72, 62)">
-                                    <rect x="-18" y="-6" width="36" height="12" rx="3" fill="#ffd54f" stroke="#111827" stroke-width="1.5"/>
-                                    <polygon points="0,-11 3,-3 11,-3 5,2 7,10 0,5 -7,10 -5,2 -11,-3 -3,-3" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
-                                </g>
-                                <text x="66" y="96" fill="#ffffff" font-size="15" font-weight="900" letter-spacing="1" text-anchor="middle">WWE</text>
-                            </g>
-                            <circle cx="120" cy="120" r="22" fill="#111827" stroke="#ffffff" stroke-width="3"/>
-                        </svg>
-                    </div>
+    <!-- HERO SLIDER + 3 STACKED SIDE NEWS + 3 CASCADING SECTIONS -->
+    <main class="container">
+        <div class="hero-slider-grid" id="hero-slider-wrap">
+            <div class="slider-box">
+                <div class="slider-dots">
+                    {dots_html}
                 </div>
-                <div class="sport-tabs">
-                    <button type="button" id="tab-calcio" class="sport-tab calcio active" onclick="selectSport('calcio')">Calcio</button>
-                    <button type="button" id="tab-formula1" class="sport-tab f1" onclick="selectSport('formula1')">F1</button>
-                    <button type="button" id="tab-wwe" class="sport-tab wwe" onclick="selectSport('wwe')">WWE</button>
-                    <button type="button" class="ruota-btn" onclick="giraRuota()"><i class="fa-solid fa-rotate"></i> Gira</button>
-                </div>
+                {slides_html}
+                <button type="button" class="slider-arrow prev" onclick="prevSlide()" aria-label="Precedente"><i class="fa-solid fa-chevron-left"></i></button>
+                <button type="button" class="slider-arrow next" onclick="nextSlide()" aria-label="Successiva"><i class="fa-solid fa-chevron-right"></i></button>
+            </div>
+            <aside class="side-stack-panel">
+                {side_groups_html}
             </aside>
-
-            <section class="right-news-col">
-                {panels_html}
-            </section>
         </div>
+
+        {cascade_html}
     </main>
 
     <!-- FOOTER -->
@@ -881,31 +851,37 @@ def generate_homepage():
 
     <script src="js/main.js"></script>
     <script>
-        var wheelRotation = 30;
-        var sportAngles = {{ calcio: 30, formula1: 270, wwe: 150 }};
-        var sportOrder = ['calcio', 'formula1', 'wwe'];
-        var currentIdx = 0;
+        var currentSlide = 0;
+        var totalSlides = 4;
+        var slideTimer = null;
 
-        function selectSport(sport) {{
-            currentIdx = sportOrder.indexOf(sport);
-            if (currentIdx < 0) currentIdx = 0;
-            var r = document.getElementById('ruota');
-            if (r) {{
-                wheelRotation = (Math.floor(wheelRotation / 360) + 1) * 360 + sportAngles[sport];
-                r.style.transform = 'rotate(' + wheelRotation + 'deg)';
-            }}
-            document.querySelectorAll('.sport-panel').forEach(function(p) {{ p.classList.remove('active'); }});
-            document.querySelectorAll('.sport-tab').forEach(function(t) {{ t.classList.remove('active'); }});
-            var panel = document.getElementById('panel-' + sport);
-            var tab = document.getElementById('tab-' + sport);
-            if (panel) panel.classList.add('active');
-            if (tab) tab.classList.add('active');
+        function goToSlide(idx) {{
+            currentSlide = (idx + totalSlides) % totalSlides;
+            document.querySelectorAll('.slide-item').forEach(function(el) {{
+                el.classList.toggle('active', parseInt(el.getAttribute('data-idx'), 10) === currentSlide);
+            }});
+            document.querySelectorAll('.slider-dot').forEach(function(el, i) {{
+                el.classList.toggle('active', i === currentSlide);
+            }});
+            document.querySelectorAll('.side-stack-group').forEach(function(el) {{
+                el.classList.toggle('active', parseInt(el.getAttribute('data-idx'), 10) === currentSlide);
+            }});
         }}
 
-        function giraRuota() {{
-            currentIdx = (currentIdx + 1) % sportOrder.length;
-            selectSport(sportOrder[currentIdx]);
+        function nextSlide() {{ goToSlide(currentSlide + 1); }}
+        function prevSlide() {{ goToSlide(currentSlide - 1); }}
+
+        function startSlider() {{
+            if (slideTimer) clearInterval(slideTimer);
+            slideTimer = setInterval(nextSlide, 5500);
         }}
+
+        var wrap = document.getElementById('hero-slider-wrap');
+        if (wrap) {{
+            wrap.addEventListener('mouseenter', function() {{ if (slideTimer) clearInterval(slideTimer); }});
+            wrap.addEventListener('mouseleave', startSlider);
+        }}
+        startSlider();
 
         function googleTranslateElementInit() {{
             new google.translate.TranslateElement({{
@@ -1034,7 +1010,7 @@ def generate_category_pages():
 
     <!-- ===== ASSETS ===== -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="../css/style.css?v=6">
+    <link rel="stylesheet" href="../css/style.css?v=7">
 </head>
 <body>
 
@@ -1099,31 +1075,11 @@ def generate_category_pages():
 
             <!-- Sidebar -->
             <aside class="sidebar">
-                <div class="sidebar-widget ruota-widget">
-                    <h3 class="widget-title">Ruota Sport</h3>
-                    <div class="ruota-container">
-                        <div class="ruota-pointer"></div>
-                        <div class="ruota" id="ruota">
-                            <svg viewBox="0 0 240 240" width="100%" height="100%" style="display:block;">
-                                <a href="italian-football.html" style="cursor:pointer;">
-                                    <path d="M120,120 L120,0 A120,120 0 0,1 223.92,180 Z" fill="#1976D2" stroke="#ffffff" stroke-width="2"/>
-                                    <text x="176" y="88" fill="#ffffff" font-size="16" font-weight="800" text-anchor="middle" dominant-baseline="middle">Calcio</text>
-                                </a>
-                                <a href="formula1.html" style="cursor:pointer;">
-                                    <path d="M120,120 L223.92,180 A120,120 0 0,1 16.08,180 Z" fill="#388E3C" stroke="#ffffff" stroke-width="2"/>
-                                    <text x="120" y="186" fill="#ffffff" font-size="16" font-weight="800" text-anchor="middle" dominant-baseline="middle">F1</text>
-                                </a>
-                                <a href="wwe.html" style="cursor:pointer;">
-                                    <path d="M120,120 L16.08,180 A120,120 0 0,1 120,0 Z" fill="#D32F2F" stroke="#ffffff" stroke-width="2"/>
-                                    <text x="64" y="88" fill="#ffffff" font-size="16" font-weight="800" text-anchor="middle" dominant-baseline="middle">WWE</text>
-                                </a>
-                                <circle cx="120" cy="120" r="20" fill="#111827" stroke="#ffffff" stroke-width="3"/>
-                            </svg>
-                        </div>
-                    </div>
-                    <button type="button" class="ruota-btn" onclick="giraRuota()"><i class="fa-solid fa-rotate"></i> Gira la Ruota</button>
-                    <div class="ruota-links">
+                <div class="sidebar-widget">
+                    <h3 class="widget-title">Sezioni Sport</h3>
+                    <div class="ruota-links" style="margin-top: 4px; justify-content: flex-start;">
                         <a href="italian-football.html" class="calcio">Calcio</a>
+                        <a href="transfer-market.html" class="calcio">Calciomercato</a>
                         <a href="formula1.html" class="f1">Formula 1</a>
                         <a href="wwe.html" class="wwe">WWE</a>
                     </div>

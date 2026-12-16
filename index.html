@@ -28,7 +28,7 @@
 
     <!-- ===== ASSETS ===== -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/style.css?v=6">
+    <link rel="stylesheet" href="css/style.css?v=7">
 </head>
 <body>
 
@@ -67,107 +67,199 @@
 
     <div class="ticker-container"><div class="loop-track"><div class="loop-inner"><a href="news/ba11feb76153.html" class="ticker-item"><span class="ticker-badge wwe">WWE</span><span>AEW: Tony Khan punta a numeri da record per Revolution 2027</span></a><a href="news/36c2b6e99b52.html" class="ticker-item"><span class="ticker-badge wwe">WWE</span><span>WWE NXT 15-12-2026, risultati completi</span></a><a href="news/7d75ca1a4314.html" class="ticker-item"><span class="ticker-badge wwe">WWE</span><span>WWE Worlds Collide: Doomsday 2026, risultati *SPOILER*</span></a><a href="news/ea80a98a6558.html" class="ticker-item"><span class="ticker-badge wwe">WWE</span><span>WWE, lungo stop per IYO SKY: a rischio anche WrestleMania 43</span></a><a href="news/470049095899.html" class="ticker-item"><span class="ticker-badge wwe">WWE</span><span>AEW: Preview Dynamite & Collision 16-12-2026</span></a><a href="news/415f5af6ae64.html" class="ticker-item"><span class="ticker-badge wwe">WWE</span><span>WWE: Kevin Owens svela un curioso retroscena su Worlds Collide</span></a><a href="news/087f81192e89.html" class="ticker-item"><span class="ticker-badge f1">Formula 1</span><span>Vacanze invernali, gli italiani puntano su GPL e auto di gruppo</span></a><a href="news/3b8181158965.html" class="ticker-item"><span class="ticker-badge f1">Formula 1</span><span>Dopo Mirafiori, tocca a Melfi: stop di quasi due mesi</span></a><a href="news/ff58d47412e3.html" class="ticker-item"><span class="ticker-badge f1">Formula 1</span><span>Rivola: “In Ferrari c’è tanta pressione interna ed esterna. Difficile portare tecnici stranieri”</span></a><a href="news/9dd091237470.html" class="ticker-item"><span class="ticker-badge f1">Formula 1</span><span>Rivola: “Montezemolo mi fece uno shampoo perché difendevo Alonso dopo un mondiale perso”</span></a></div><div class="loop-inner" aria-hidden="true"><a href="news/ba11feb76153.html" class="ticker-item"><span class="ticker-badge wwe">WWE</span><span>AEW: Tony Khan punta a numeri da record per Revolution 2027</span></a><a href="news/36c2b6e99b52.html" class="ticker-item"><span class="ticker-badge wwe">WWE</span><span>WWE NXT 15-12-2026, risultati completi</span></a><a href="news/7d75ca1a4314.html" class="ticker-item"><span class="ticker-badge wwe">WWE</span><span>WWE Worlds Collide: Doomsday 2026, risultati *SPOILER*</span></a><a href="news/ea80a98a6558.html" class="ticker-item"><span class="ticker-badge wwe">WWE</span><span>WWE, lungo stop per IYO SKY: a rischio anche WrestleMania 43</span></a><a href="news/470049095899.html" class="ticker-item"><span class="ticker-badge wwe">WWE</span><span>AEW: Preview Dynamite & Collision 16-12-2026</span></a><a href="news/415f5af6ae64.html" class="ticker-item"><span class="ticker-badge wwe">WWE</span><span>WWE: Kevin Owens svela un curioso retroscena su Worlds Collide</span></a><a href="news/087f81192e89.html" class="ticker-item"><span class="ticker-badge f1">Formula 1</span><span>Vacanze invernali, gli italiani puntano su GPL e auto di gruppo</span></a><a href="news/3b8181158965.html" class="ticker-item"><span class="ticker-badge f1">Formula 1</span><span>Dopo Mirafiori, tocca a Melfi: stop di quasi due mesi</span></a><a href="news/ff58d47412e3.html" class="ticker-item"><span class="ticker-badge f1">Formula 1</span><span>Rivola: “In Ferrari c’è tanta pressione interna ed esterna. Difficile portare tecnici stranieri”</span></a><a href="news/9dd091237470.html" class="ticker-item"><span class="ticker-badge f1">Formula 1</span><span>Rivola: “Montezemolo mi fece uno shampoo perché difendevo Alonso dopo un mondiale perso”</span></a></div></div></div>
 
-    <!-- SINGLE-PAGE LEFT-EDGE HALF WHEEL + RIGHT NEWS SPLIT -->
-    <main>
-        <div class="split-wheel-layout full-left-edge">
-            <aside class="left-wheel-col">
-                <div class="half-wheel-stage">
-                    <div class="half-wheel-pointer"></div>
-                    <div class="ruota-big" id="ruota">
-                        <svg viewBox="0 0 240 240" width="100%" height="100%" style="display:block;">
-                            <defs>
-                                <linearGradient id="grad-calcio" x1="0" y1="0" x2="1" y2="1">
-                                    <stop offset="0%" stop-color="#0d47a1"/>
-                                    <stop offset="100%" stop-color="#2196f3"/>
-                                </linearGradient>
-                                <linearGradient id="grad-f1" x1="0" y1="0" x2="1" y2="1">
-                                    <stop offset="0%" stop-color="#1b5e20"/>
-                                    <stop offset="100%" stop-color="#43a047"/>
-                                </linearGradient>
-                                <linearGradient id="grad-wwe" x1="0" y1="0" x2="1" y2="1">
-                                    <stop offset="0%" stop-color="#8e0000"/>
-                                    <stop offset="100%" stop-color="#e53935"/>
-                                </linearGradient>
-                                <pattern id="checkered" width="12" height="12" patternUnits="userSpaceOnUse">
-                                    <rect width="6" height="6" fill="rgba(255,255,255,0.12)"/>
-                                    <rect x="6" y="6" width="6" height="6" fill="rgba(255,255,255,0.12)"/>
-                                </pattern>
-                            </defs>
-                            <!-- CALCIO SLICE -->
-                            <g onclick="selectSport('calcio')" style="cursor:pointer;">
-                                <path d="M120,120 L120,0 A120,120 0 0,1 223.92,180 Z" fill="url(#grad-calcio)" stroke="#ffffff" stroke-width="2.5"/>
-                                <!-- Soccer ball icon -->
-                                <g transform="translate(166, 56)">
-                                    <circle cx="0" cy="0" r="14" fill="#ffffff" stroke="#0d47a1" stroke-width="1.5"/>
-                                    <polygon points="0,-6 6,-2 4,5 -4,5 -6,-2" fill="#111827"/>
-                                    <line x1="0" y1="-6" x2="0" y2="-14" stroke="#111827" stroke-width="1.4"/>
-                                    <line x1="6" y1="-2" x2="13" y2="-5" stroke="#111827" stroke-width="1.4"/>
-                                    <line x1="-6" y1="-2" x2="-13" y2="-5" stroke="#111827" stroke-width="1.4"/>
-                                    <line x1="4" y1="5" x2="9" y2="11" stroke="#111827" stroke-width="1.4"/>
-                                    <line x1="-4" y1="5" x2="-9" y2="11" stroke="#111827" stroke-width="1.4"/>
-                                </g>
-                                <text x="176" y="96" fill="#ffffff" font-size="14" font-weight="900" letter-spacing="0.8" text-anchor="middle">CALCIO</text>
-                            </g>
-                            <!-- FORMULA 1 SLICE -->
-                            <g onclick="selectSport('formula1')" style="cursor:pointer;">
-                                <path d="M120,120 L223.92,180 A120,120 0 0,1 16.08,180 Z" fill="url(#grad-f1)" stroke="#ffffff" stroke-width="2.5"/>
-                                <path d="M120,120 L223.92,180 A120,120 0 0,1 16.08,180 Z" fill="url(#checkered)"/>
-                                <!-- F1 racing car icon -->
-                                <g transform="translate(120, 174)">
-                                    <rect x="-20" y="-4" width="40" height="8" rx="4" fill="#ffffff"/>
-                                    <rect x="-24" y="-7" width="6" height="14" rx="2" fill="#111827"/>
-                                    <rect x="18" y="-7" width="6" height="14" rx="2" fill="#111827"/>
-                                    <circle cx="-11" cy="-8" r="4" fill="#111827" stroke="#fff" stroke-width="1"/>
-                                    <circle cx="-11" cy="8" r="4" fill="#111827" stroke="#fff" stroke-width="1"/>
-                                    <circle cx="11" cy="-8" r="4" fill="#111827" stroke="#fff" stroke-width="1"/>
-                                    <circle cx="11" cy="8" r="4" fill="#111827" stroke="#fff" stroke-width="1"/>
-                                </g>
-                                <text x="120" y="204" fill="#ffffff" font-size="13" font-weight="900" letter-spacing="0.8" text-anchor="middle">FORMULA 1</text>
-                            </g>
-                            <!-- WWE SLICE -->
-                            <g onclick="selectSport('wwe')" style="cursor:pointer;">
-                                <path d="M120,120 L16.08,180 A120,120 0 0,1 120,0 Z" fill="url(#grad-wwe)" stroke="#ffffff" stroke-width="2.5"/>
-                                <!-- Championship belt / star icon -->
-                                <g transform="translate(72, 62)">
-                                    <rect x="-18" y="-6" width="36" height="12" rx="3" fill="#ffd54f" stroke="#111827" stroke-width="1.5"/>
-                                    <polygon points="0,-11 3,-3 11,-3 5,2 7,10 0,5 -7,10 -5,2 -11,-3 -3,-3" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
-                                </g>
-                                <text x="66" y="96" fill="#ffffff" font-size="15" font-weight="900" letter-spacing="1" text-anchor="middle">WWE</text>
-                            </g>
-                            <circle cx="120" cy="120" r="22" fill="#111827" stroke="#ffffff" stroke-width="3"/>
-                        </svg>
-                    </div>
+    <!-- HERO SLIDER + 3 STACKED SIDE NEWS + 3 CASCADING SECTIONS -->
+    <main class="container">
+        <div class="hero-slider-grid" id="hero-slider-wrap">
+            <div class="slider-box">
+                <div class="slider-dots">
+                    <button type="button" class="slider-dot active" onclick="goToSlide(0)">Calcio</button><button type="button" class="slider-dot" onclick="goToSlide(1)">Calciomercato</button><button type="button" class="slider-dot" onclick="goToSlide(2)">Formula 1</button><button type="button" class="slider-dot" onclick="goToSlide(3)">WWE</button>
                 </div>
-                <div class="sport-tabs">
-                    <button type="button" id="tab-calcio" class="sport-tab calcio active" onclick="selectSport('calcio')">Calcio</button>
-                    <button type="button" id="tab-formula1" class="sport-tab f1" onclick="selectSport('formula1')">F1</button>
-                    <button type="button" id="tab-wwe" class="sport-tab wwe" onclick="selectSport('wwe')">WWE</button>
-                    <button type="button" class="ruota-btn" onclick="giraRuota()"><i class="fa-solid fa-rotate"></i> Gira</button>
-                </div>
-            </aside>
-
-            <section class="right-news-col">
                 
-        <div id="panel-calcio" class="sport-panel active">
-            
-        <div class="featured-card">
-            <div class="featured-img-wrapper">
+        <div class="slide-item active" data-idx="0">
+            <a href="news/d5d70e2ac425.html">
                 <img src="images/posts/d5d70e2ac425.png" alt="Chivu: "Il caschetto? Sono preoccupato per il futuro. Dopo un intervento alla testa..."">
-                <div class="featured-img-overlay"></div>
-            </div>
-            <div class="featured-content">
-                <a href="categories/italian-football.html" class="tag purple">Calcio</a>
-                <h1 class="featured-title"><a href="news/d5d70e2ac425.html">Chivu: "Il caschetto? Sono preoccupato per il futuro. Dopo un intervento alla testa..."</a></h1>
-                <p class="featured-excerpt">Premiato come "Allenatore dell'anno" ai Gazzetta Sports Awards 2026, l'allenatore dell'Inter ha ricordato il brutto infortunio che l'ha costretto a indossare il casco quando era un calciatore....</p>
-                <div class="meta-info">
-                    <span class="meta-author">Redazione</span>
-                    <span class="separator"></span>
-                    <span><i class="fa-regular fa-clock"></i> 16 Dec 2026, 15:54</span>
-                </div>
+            </a>
+            <div class="slide-overlay">
+                <div><a href="categories/italian-football.html" class="tag purple">Calcio</a></div>
+                <h2 class="slide-title"><a href="news/d5d70e2ac425.html">Chivu: "Il caschetto? Sono preoccupato per il futuro. Dopo un intervento alla testa..."</a></h2>
+                <p class="slide-excerpt">Premiato come "Allenatore dell'anno" ai Gazzetta Sports Awards 2026, l'allenatore dell'Inter ha ricordato il brutto infortunio che l'ha...</p>
             </div>
         </div>
-            <div class="three-news-grid">
+        <div class="slide-item" data-idx="1">
+            <a href="news/85cc89cdd9d7.html">
+                <img src="images/posts/85cc89cdd9d7.webp" alt="Live calciomercato | Il Napoli pensa a Ranieri. De Laurentiis lo stima, contatti avviati">
+            </a>
+            <div class="slide-overlay">
+                <div><a href="categories/transfer-market.html" class="tag cyan">Calciomercato</a></div>
+                <h2 class="slide-title"><a href="news/85cc89cdd9d7.html">Live calciomercato | Il Napoli pensa a Ranieri. De Laurentiis lo stima, contatti avviati</a></h2>
+                <p class="slide-excerpt">Tutte le ultime notizie di calciomercato LIVE su Barzcaom.it....</p>
+            </div>
+        </div>
+        <div class="slide-item" data-idx="2">
+            <a href="news/087f81192e89.html">
+                <img src="images/posts/087f81192e89.jpg" alt="Vacanze invernali, gli italiani puntano su GPL e auto di gruppo">
+            </a>
+            <div class="slide-overlay">
+                <div><a href="categories/formula1.html" class="tag cyan">Formula 1</a></div>
+                <h2 class="slide-title"><a href="news/087f81192e89.html">Vacanze invernali, gli italiani puntano su GPL e auto di gruppo</a></h2>
+                <p class="slide-excerpt">Cambiano le esigenze di mobilità durante il periodo delle feste...</p>
+            </div>
+        </div>
+        <div class="slide-item" data-idx="3">
+            <a href="news/ba11feb76153.html">
+                <img src="images/posts/ba11feb76153.jpg" alt="AEW: Tony Khan punta a numeri da record per Revolution 2027">
+            </a>
+            <div class="slide-overlay">
+                <div><a href="categories/wwe.html" class="tag purple">WWE</a></div>
+                <h2 class="slide-title"><a href="news/ba11feb76153.html">AEW: Tony Khan punta a numeri da record per Revolution 2027</a></h2>
+                <p class="slide-excerpt">Tony Khan ha espresso grande ottimismo in vista di Revolution 2027 al SoFi Stadium. Il presidente della AEW si aspetta di superare abbo...</p>
+            </div>
+        </div>
+                <button type="button" class="slider-arrow prev" onclick="prevSlide()" aria-label="Precedente"><i class="fa-solid fa-chevron-left"></i></button>
+                <button type="button" class="slider-arrow next" onclick="nextSlide()" aria-label="Successiva"><i class="fa-solid fa-chevron-right"></i></button>
+            </div>
+            <aside class="side-stack-panel">
                 
+        <div class="side-stack-group active" data-idx="0">
+            <div class="side-stack-header">
+                <span>Ultime Calcio</span>
+                <a href="categories/italian-football.html" style="font-size:12px;color:#1976D2;">Vedi tutte &rarr;</a>
+            </div>
+            
+            <a href="news/64cc0aa3bd0f.html" class="side-stack-card">
+                <img src="images/posts/64cc0aa3bd0f.png" alt="Inter, Chivu: "Mercato? Manderò un Whatsapp a qualcuno..."" loading="lazy">
+                <div>
+                    <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--accent-purple);margin-bottom:3px;">Calcio</div>
+                    <div class="side-stack-title">Inter, Chivu: "Mercato? Manderò un Whatsapp a qualcuno..."</div>
+                </div>
+            </a>
+            <a href="news/f57bf62da8c1.html" class="side-stack-card">
+                <img src="images/posts/f57bf62da8c1.png" alt="Chivu: "Pio Esposito? Ha le spalle larghe, il futuro è suo. Tuttavia..."" loading="lazy">
+                <div>
+                    <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--accent-purple);margin-bottom:3px;">Calcio</div>
+                    <div class="side-stack-title">Chivu: "Pio Esposito? Ha le spalle larghe, il futuro è suo. Tuttavia..."</div>
+                </div>
+            </a>
+            <a href="news/3fa6303481fb.html" class="side-stack-card">
+                <img src="images/posts/3fa6303481fb.jpg" alt="Conte, messaggio d'amore alla Juve: "Era il mio sogno, mi ha cambiato la vita"" loading="lazy">
+                <div>
+                    <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--accent-purple);margin-bottom:3px;">Calcio</div>
+                    <div class="side-stack-title">Conte, messaggio d'amore alla Juve: "Era il mio sogno, mi ha cambiato la vita"</div>
+                </div>
+            </a>
+        </div>
+        <div class="side-stack-group" data-idx="1">
+            <div class="side-stack-header">
+                <span>Ultime Calciomercato</span>
+                <a href="categories/transfer-market.html" style="font-size:12px;color:#1976D2;">Vedi tutte &rarr;</a>
+            </div>
+            
+            <a href="news/e72de9dff468.html" class="side-stack-card">
+                <img src="images/posts/e72de9dff468.png" alt="Bernardo Silva ignites the market: Atletico Madrid accelerates, Juve at risk of mockery?" loading="lazy">
+                <div>
+                    <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--accent-purple);margin-bottom:3px;">Transfer Market</div>
+                    <div class="side-stack-title">Bernardo Silva ignites the market: Atletico Madrid accelerates, Juve at risk of mockery?</div>
+                </div>
+            </a>
+            <a href="news/2e487ced74fa.html" class="side-stack-card">
+                <img src="images/posts/2e487ced74fa.jpg" alt="Live transfer market: Inter on Rudiger for the defense, United double blow Tonali-Ederson in midfield" loading="lazy">
+                <div>
+                    <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--accent-purple);margin-bottom:3px;">Transfer Market</div>
+                    <div class="side-stack-title">Live transfer market: Inter on Rudiger for the defense, United double blow Tonali-Ederson in midfield</div>
+                </div>
+            </a>
+            <a href="news/d5d70e2ac425.html" class="side-stack-card">
+                <img src="images/posts/d5d70e2ac425.png" alt="Chivu: "Il caschetto? Sono preoccupato per il futuro. Dopo un intervento alla testa..."" loading="lazy">
+                <div>
+                    <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--accent-purple);margin-bottom:3px;">Calcio</div>
+                    <div class="side-stack-title">Chivu: "Il caschetto? Sono preoccupato per il futuro. Dopo un intervento alla testa..."</div>
+                </div>
+            </a>
+        </div>
+        <div class="side-stack-group" data-idx="2">
+            <div class="side-stack-header">
+                <span>Ultime Formula 1</span>
+                <a href="categories/formula1.html" style="font-size:12px;color:#1976D2;">Vedi tutte &rarr;</a>
+            </div>
+            
+            <a href="news/3b8181158965.html" class="side-stack-card">
+                <img src="images/posts/3b8181158965.jpg" alt="Dopo Mirafiori, tocca a Melfi: stop di quasi due mesi" loading="lazy">
+                <div>
+                    <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--accent-purple);margin-bottom:3px;">Formula 1</div>
+                    <div class="side-stack-title">Dopo Mirafiori, tocca a Melfi: stop di quasi due mesi</div>
+                </div>
+            </a>
+            <a href="news/ff58d47412e3.html" class="side-stack-card">
+                <img src="images/posts/ff58d47412e3.jpg" alt="Rivola: “In Ferrari c’è tanta pressione interna ed esterna. Difficile portare tecnici stranieri”" loading="lazy">
+                <div>
+                    <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--accent-purple);margin-bottom:3px;">Formula 1</div>
+                    <div class="side-stack-title">Rivola: “In Ferrari c’è tanta pressione interna ed esterna. Difficile portare tecnici stranieri”</div>
+                </div>
+            </a>
+            <a href="news/9dd091237470.html" class="side-stack-card">
+                <img src="images/posts/9dd091237470.jpg" alt="Rivola: “Montezemolo mi fece uno shampoo perché difendevo Alonso dopo un mondiale perso”" loading="lazy">
+                <div>
+                    <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--accent-purple);margin-bottom:3px;">Formula 1</div>
+                    <div class="side-stack-title">Rivola: “Montezemolo mi fece uno shampoo perché difendevo Alonso dopo un mondiale perso”</div>
+                </div>
+            </a>
+        </div>
+        <div class="side-stack-group" data-idx="3">
+            <div class="side-stack-header">
+                <span>Ultime WWE</span>
+                <a href="categories/wwe.html" style="font-size:12px;color:#1976D2;">Vedi tutte &rarr;</a>
+            </div>
+            
+            <a href="news/36c2b6e99b52.html" class="side-stack-card">
+                <img src="images/posts/36c2b6e99b52.jpg" alt="WWE NXT 15-12-2026, risultati completi" loading="lazy">
+                <div>
+                    <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--accent-purple);margin-bottom:3px;">WWE</div>
+                    <div class="side-stack-title">WWE NXT 15-12-2026, risultati completi</div>
+                </div>
+            </a>
+            <a href="news/7d75ca1a4314.html" class="side-stack-card">
+                <img src="images/posts/7d75ca1a4314.jpg" alt="WWE Worlds Collide: Doomsday 2026, risultati *SPOILER*" loading="lazy">
+                <div>
+                    <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--accent-purple);margin-bottom:3px;">WWE</div>
+                    <div class="side-stack-title">WWE Worlds Collide: Doomsday 2026, risultati *SPOILER*</div>
+                </div>
+            </a>
+            <a href="news/ea80a98a6558.html" class="side-stack-card">
+                <img src="images/posts/ea80a98a6558.jpg" alt="WWE, lungo stop per IYO SKY: a rischio anche WrestleMania 43" loading="lazy">
+                <div>
+                    <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--accent-purple);margin-bottom:3px;">WWE</div>
+                    <div class="side-stack-title">WWE, lungo stop per IYO SKY: a rischio anche WrestleMania 43</div>
+                </div>
+            </a>
+        </div>
+            </aside>
+        </div>
+
+        
+        <section class="cascade-section">
+            <div class="section-header-bar" style="border-bottom-color: #1976D2;">
+                <h2><span style="display:inline-block;width:10px;height:24px;border-radius:4px;background:#1976D2;"></span> Calcio &amp; Calciomercato</h2>
+                <a href="categories/italian-football.html">Leggi tutte &rarr;</a>
+            </div>
+            <div class="cascade-grid">
+                
+            <div class="post-card">
+                <div class="post-img-wrapper">
+                    <a href="news/d5d70e2ac425.html">
+                        <img src="images/posts/d5d70e2ac425.png" alt="Chivu: "Il caschetto? Sono preoccupato per il futuro. Dopo un intervento alla testa..."" loading="lazy">
+                    </a>
+                </div>
+                <div class="post-content">
+                    <a href="categories/italian-football.html" class="tag purple">Calcio</a>
+                    <h3 class="post-title"><a href="news/d5d70e2ac425.html">Chivu: "Il caschetto? Sono preoccupato per il futuro. Dopo un intervento alla testa..."</a></h3>
+                    <p class="post-excerpt">Premiato come "Allenatore dell'anno" ai Gazzetta Sports Awards 2026, l'allenatore dell'Inter ha ricordato il brutto infortunio che l'ha costretto a indossare il casco quando era un calciatore....</p>
+                    <div class="meta-info">
+                        <span class="meta-author">Redazione</span>
+                        <span class="separator"></span>
+                        <span style="font-size: 11px;"><i class="fa-regular fa-clock"></i> 16 Dec 2026</span>
+                    </div>
+                </div>
+            </div>
             <div class="post-card">
                 <div class="post-img-wrapper">
                     <a href="news/64cc0aa3bd0f.html">
@@ -202,16 +294,25 @@
                     </div>
                 </div>
             </div>
+            </div>
+        </section>
+        <section class="cascade-section">
+            <div class="section-header-bar" style="border-bottom-color: #388E3C;">
+                <h2><span style="display:inline-block;width:10px;height:24px;border-radius:4px;background:#388E3C;"></span> Formula 1</h2>
+                <a href="categories/formula1.html">Leggi tutte &rarr;</a>
+            </div>
+            <div class="cascade-grid">
+                
             <div class="post-card">
                 <div class="post-img-wrapper">
-                    <a href="news/3fa6303481fb.html">
-                        <img src="images/posts/3fa6303481fb.jpg" alt="Conte, messaggio d'amore alla Juve: "Era il mio sogno, mi ha cambiato la vita"" loading="lazy">
+                    <a href="news/087f81192e89.html">
+                        <img src="images/posts/087f81192e89.jpg" alt="Vacanze invernali, gli italiani puntano su GPL e auto di gruppo" loading="lazy">
                     </a>
                 </div>
                 <div class="post-content">
-                    <a href="categories/italian-football.html" class="tag purple">Calcio</a>
-                    <h3 class="post-title"><a href="news/3fa6303481fb.html">Conte, messaggio d'amore alla Juve: "Era il mio sogno, mi ha cambiato la vita"</a></h3>
-                    <p class="post-excerpt">L'ex capitano e allenatore bianconero premiato dall'Ussi ha parlato del suo legame con la Signora: "Torino è diventata la mia casa"...</p>
+                    <a href="categories/formula1.html" class="tag cyan">Formula 1</a>
+                    <h3 class="post-title"><a href="news/087f81192e89.html">Vacanze invernali, gli italiani puntano su GPL e auto di gruppo</a></h3>
+                    <p class="post-excerpt">Cambiano le esigenze di mobilità durante il periodo delle feste...</p>
                     <div class="meta-info">
                         <span class="meta-author">Redazione</span>
                         <span class="separator"></span>
@@ -219,33 +320,6 @@
                     </div>
                 </div>
             </div>
-            </div>
-            <div class="leggi-altro-wrap">
-                <a href="categories/italian-football.html" class="leggi-altro-btn">
-                    Leggi altro (Calcio) <i class="fa-solid fa-arrow-right"></i>
-                </a>
-            </div>
-        </div>
-        <div id="panel-formula1" class="sport-panel">
-            
-        <div class="featured-card">
-            <div class="featured-img-wrapper">
-                <img src="images/posts/087f81192e89.jpg" alt="Vacanze invernali, gli italiani puntano su GPL e auto di gruppo">
-                <div class="featured-img-overlay"></div>
-            </div>
-            <div class="featured-content">
-                <a href="categories/formula1.html" class="tag cyan">Formula 1</a>
-                <h1 class="featured-title"><a href="news/087f81192e89.html">Vacanze invernali, gli italiani puntano su GPL e auto di gruppo</a></h1>
-                <p class="featured-excerpt">Cambiano le esigenze di mobilità durante il periodo delle feste...</p>
-                <div class="meta-info">
-                    <span class="meta-author">Redazione</span>
-                    <span class="separator"></span>
-                    <span><i class="fa-regular fa-clock"></i> 16 Dec 2026, 15:54</span>
-                </div>
-            </div>
-        </div>
-            <div class="three-news-grid">
-                
             <div class="post-card">
                 <div class="post-img-wrapper">
                     <a href="news/3b8181158965.html">
@@ -280,16 +354,25 @@
                     </div>
                 </div>
             </div>
+            </div>
+        </section>
+        <section class="cascade-section">
+            <div class="section-header-bar" style="border-bottom-color: #D32F2F;">
+                <h2><span style="display:inline-block;width:10px;height:24px;border-radius:4px;background:#D32F2F;"></span> WWE</h2>
+                <a href="categories/wwe.html">Leggi tutte &rarr;</a>
+            </div>
+            <div class="cascade-grid">
+                
             <div class="post-card">
                 <div class="post-img-wrapper">
-                    <a href="news/9dd091237470.html">
-                        <img src="images/posts/9dd091237470.jpg" alt="Rivola: “Montezemolo mi fece uno shampoo perché difendevo Alonso dopo un mondiale perso”" loading="lazy">
+                    <a href="news/ba11feb76153.html">
+                        <img src="images/posts/ba11feb76153.jpg" alt="AEW: Tony Khan punta a numeri da record per Revolution 2027" loading="lazy">
                     </a>
                 </div>
                 <div class="post-content">
-                    <a href="categories/formula1.html" class="tag cyan">Formula 1</a>
-                    <h3 class="post-title"><a href="news/9dd091237470.html">Rivola: “Montezemolo mi fece uno shampoo perché difendevo Alonso dopo un mondiale perso”</a></h3>
-                    <p class="post-excerpt">Il CEO Aprilia ha sottolineato di aver vissuto un momento complicato con l'ex presidente Ferrari...</p>
+                    <a href="categories/wwe.html" class="tag purple">WWE</a>
+                    <h3 class="post-title"><a href="news/ba11feb76153.html">AEW: Tony Khan punta a numeri da record per Revolution 2027</a></h3>
+                    <p class="post-excerpt">Tony Khan ha espresso grande ottimismo in vista di Revolution 2027 al SoFi Stadium. Il presidente della AEW si aspetta di superare abbondantemente i 30.000 spettatori, stabilendo un nuovo record di pu...</p>
                     <div class="meta-info">
                         <span class="meta-author">Redazione</span>
                         <span class="separator"></span>
@@ -297,33 +380,6 @@
                     </div>
                 </div>
             </div>
-            </div>
-            <div class="leggi-altro-wrap">
-                <a href="categories/formula1.html" class="leggi-altro-btn">
-                    Leggi altro (Formula 1) <i class="fa-solid fa-arrow-right"></i>
-                </a>
-            </div>
-        </div>
-        <div id="panel-wwe" class="sport-panel">
-            
-        <div class="featured-card">
-            <div class="featured-img-wrapper">
-                <img src="images/posts/ba11feb76153.jpg" alt="AEW: Tony Khan punta a numeri da record per Revolution 2027">
-                <div class="featured-img-overlay"></div>
-            </div>
-            <div class="featured-content">
-                <a href="categories/wwe.html" class="tag purple">WWE</a>
-                <h1 class="featured-title"><a href="news/ba11feb76153.html">AEW: Tony Khan punta a numeri da record per Revolution 2027</a></h1>
-                <p class="featured-excerpt">Tony Khan ha espresso grande ottimismo in vista di Revolution 2027 al SoFi Stadium. Il presidente della AEW si aspetta di superare abbondantemente i 30.000 spettatori, stabilendo un nuovo record di pu...</p>
-                <div class="meta-info">
-                    <span class="meta-author">Redazione</span>
-                    <span class="separator"></span>
-                    <span><i class="fa-regular fa-clock"></i> 16 Dec 2026, 15:54</span>
-                </div>
-            </div>
-        </div>
-            <div class="three-news-grid">
-                
             <div class="post-card">
                 <div class="post-img-wrapper">
                     <a href="news/36c2b6e99b52.html">
@@ -358,32 +414,8 @@
                     </div>
                 </div>
             </div>
-            <div class="post-card">
-                <div class="post-img-wrapper">
-                    <a href="news/ea80a98a6558.html">
-                        <img src="images/posts/ea80a98a6558.jpg" alt="WWE, lungo stop per IYO SKY: a rischio anche WrestleMania 43" loading="lazy">
-                    </a>
-                </div>
-                <div class="post-content">
-                    <a href="categories/wwe.html" class="tag purple">WWE</a>
-                    <h3 class="post-title"><a href="news/ea80a98a6558.html">WWE, lungo stop per IYO SKY: a rischio anche WrestleMania 43</a></h3>
-                    <p class="post-excerpt">L’aggressione subita da IYO SKY durante l’ultima puntata di NXT potrebbe anticipare una lunga assenza della campionessa dagli show della WWE. La divisione femminile della WWE potrebbe presto fare i co...</p>
-                    <div class="meta-info">
-                        <span class="meta-author">Redazione</span>
-                        <span class="separator"></span>
-                        <span style="font-size: 11px;"><i class="fa-regular fa-clock"></i> 16 Dec 2026</span>
-                    </div>
-                </div>
             </div>
-            </div>
-            <div class="leggi-altro-wrap">
-                <a href="categories/wwe.html" class="leggi-altro-btn">
-                    Leggi altro (WWE) <i class="fa-solid fa-arrow-right"></i>
-                </a>
-            </div>
-        </div>
-            </section>
-        </div>
+        </section>
     </main>
 
     <!-- FOOTER -->
@@ -423,31 +455,37 @@
 
     <script src="js/main.js"></script>
     <script>
-        var wheelRotation = 30;
-        var sportAngles = { calcio: 30, formula1: 270, wwe: 150 };
-        var sportOrder = ['calcio', 'formula1', 'wwe'];
-        var currentIdx = 0;
+        var currentSlide = 0;
+        var totalSlides = 4;
+        var slideTimer = null;
 
-        function selectSport(sport) {
-            currentIdx = sportOrder.indexOf(sport);
-            if (currentIdx < 0) currentIdx = 0;
-            var r = document.getElementById('ruota');
-            if (r) {
-                wheelRotation = (Math.floor(wheelRotation / 360) + 1) * 360 + sportAngles[sport];
-                r.style.transform = 'rotate(' + wheelRotation + 'deg)';
-            }
-            document.querySelectorAll('.sport-panel').forEach(function(p) { p.classList.remove('active'); });
-            document.querySelectorAll('.sport-tab').forEach(function(t) { t.classList.remove('active'); });
-            var panel = document.getElementById('panel-' + sport);
-            var tab = document.getElementById('tab-' + sport);
-            if (panel) panel.classList.add('active');
-            if (tab) tab.classList.add('active');
+        function goToSlide(idx) {
+            currentSlide = (idx + totalSlides) % totalSlides;
+            document.querySelectorAll('.slide-item').forEach(function(el) {
+                el.classList.toggle('active', parseInt(el.getAttribute('data-idx'), 10) === currentSlide);
+            });
+            document.querySelectorAll('.slider-dot').forEach(function(el, i) {
+                el.classList.toggle('active', i === currentSlide);
+            });
+            document.querySelectorAll('.side-stack-group').forEach(function(el) {
+                el.classList.toggle('active', parseInt(el.getAttribute('data-idx'), 10) === currentSlide);
+            });
         }
 
-        function giraRuota() {
-            currentIdx = (currentIdx + 1) % sportOrder.length;
-            selectSport(sportOrder[currentIdx]);
+        function nextSlide() { goToSlide(currentSlide + 1); }
+        function prevSlide() { goToSlide(currentSlide - 1); }
+
+        function startSlider() {
+            if (slideTimer) clearInterval(slideTimer);
+            slideTimer = setInterval(nextSlide, 5500);
         }
+
+        var wrap = document.getElementById('hero-slider-wrap');
+        if (wrap) {
+            wrap.addEventListener('mouseenter', function() { if (slideTimer) clearInterval(slideTimer); });
+            wrap.addEventListener('mouseleave', startSlider);
+        }
+        startSlider();
 
         function googleTranslateElementInit() {
             new google.translate.TranslateElement({
