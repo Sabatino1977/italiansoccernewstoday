@@ -210,6 +210,21 @@ def sync_latest_news():
     rss_added = sync_rss_feeds(db, existing_urls, max_per_feed=8)
     return rss_added > 0 or len(db) > 0
 
+def get_copyright_free_image(category_slug, post_id):
+    """Selects a local 100% copyright-free stock image matching the article's sport category."""
+    import glob
+    prefix_map = {"formula1": "f1", "wwe": "wwe", "transfer-market": "mercato"}
+    prefix = prefix_map.get(category_slug, "calcio")
+    stock_dir = os.path.join(BASE_DIR, "images", "stock")
+    matches = sorted(glob.glob(os.path.join(stock_dir, f"{prefix}-*")))
+    if not matches:
+        matches = sorted(glob.glob(os.path.join(stock_dir, "*")))
+    if not matches:
+        return "images/logo.webp"
+    idx = int(post_id, 16) % len(matches)
+    return "images/stock/" + os.path.basename(matches[idx])
+
+
 def clean_reworked_body(paragraphs):
     """Cleans and formats extracted paragraphs into standalone Italian editorial HTML."""
     blocked = ("cookie", "privacy", "abbonat", "newsletter", "registrat", "copyright", "©", "riproduzione riservata", "leggi anche", "tuttowrestling", "gazzetta", "formulapassion", "barzacom")
@@ -259,31 +274,12 @@ def sync_rss_feeds(db, existing_urls, max_per_feed=6):
                 excerpt_text = desc_soup.get_text(" ", strip=True)
                 excerpt = excerpt_text[:200].strip()
 
-                # Fetch full article page for complete body + og:image
-                img_url = None
-                enc = item.find("enclosure")
-                if enc is not None and enc.get("url"):
-                    img_url = enc.get("url")
-                if not img_url:
-                    for tag_name in ["{http://search.yahoo.com/mrss/}content", "{http://search.yahoo.com/mrss/}thumbnail"]:
-                        media = item.find(tag_name)
-                        if media is not None and media.get("url"):
-                            img_url = media.get("url")
-                            break
-                if not img_url:
-                    img_in_desc = desc_soup.find("img")
-                    if img_in_desc and img_in_desc.get("src"):
-                        img_url = img_in_desc["src"]
-
+                # Fetch full article page for complete body (using local copyright-free stock images)
                 full_paragraphs = []
                 try:
                     page_r = requests.get(art_url, headers=HEADERS, timeout=8)
                     if page_r.status_code == 200:
                         ps = BeautifulSoup(page_r.text, "html.parser")
-                        if not img_url:
-                            og = ps.find("meta", property="og:image")
-                            if og and og.get("content"):
-                                img_url = og["content"]
                         full_paragraphs = [p.get_text(" ", strip=True) for p in ps.find_all("p")]
                 except Exception:
                     pass
@@ -296,7 +292,7 @@ def sync_rss_feeds(db, existing_urls, max_per_feed=6):
                     body_html = clean_reworked_body([p.get_text(" ", strip=True) for p in b_soup.find_all("p")]) or f"<p>{excerpt_text or title}</p>"
 
                 art_id = hashlib.md5(art_url.encode("utf-8")).hexdigest()[:12]
-                local_img = download_image(img_url, art_id)
+                local_img = get_copyright_free_image(feed["slug"], art_id)
                 date_str = datetime.now().strftime("%d %b %Y, %H:%M")
 
                 new_item = {
