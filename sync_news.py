@@ -210,19 +210,45 @@ def sync_latest_news():
     rss_added = sync_rss_feeds(db, existing_urls, max_per_feed=8)
     return rss_added > 0 or len(db) > 0
 
-def get_copyright_free_image(category_slug, post_id):
-    """Selects a local 100% copyright-free stock image matching the article's sport category."""
-    import glob
-    prefix_map = {"formula1": "f1", "wwe": "wwe", "transfer-market": "mercato"}
-    prefix = prefix_map.get(category_slug, "calcio")
-    stock_dir = os.path.join(BASE_DIR, "images", "stock")
-    matches = sorted(glob.glob(os.path.join(stock_dir, f"{prefix}-*")))
-    if not matches:
-        matches = sorted(glob.glob(os.path.join(stock_dir, "*")))
-    if not matches:
-        return "images/logo.webp"
-    idx = int(post_id, 16) % len(matches)
-    return "images/stock/" + os.path.basename(matches[idx])
+def get_copyright_free_image(category_slug, post_id, title="", body=""):
+    """Selects the matching graphic from images/stock/ based on category and article content."""
+    text = f"{title} {body[:600]}".lower()
+    if category_slug == "formula1":
+        return "images/stock/formula_uno.webp"
+    if category_slug == "wwe":
+        return "images/stock/wwe_news.webp"
+
+    is_mercato = (category_slug == "transfer-market") or ("calciomercato" in title.lower()) or ("mercato" in title.lower())
+    if is_mercato:
+        if any(k in text for k in ["inter", "nerazzurr", "chivu", "marotta"]):
+            return "images/stock/calciomercato_inter.webp"
+        if any(k in text for k in ["juve", "juventus", "bianconer", "spalletti"]):
+            return "images/stock/calciomercato_juventus.webp"
+        if any(k in text for k in ["milan", "rossoner", "allegri", "conceicao"]):
+            return "images/stock/calciomercato_milan.webp"
+        if any(k in text for k in ["napoli", "partenope", "de laurentiis", "conte"]):
+            return "images/stock/calciomercato_Napoli.webp"
+        if any(k in text for k in ["roma", "gialloross", "trigoria"]):
+            return "images/stock/calciomercato_Roma.webp"
+        if any(k in text for k in ["atalanta", "bergam", "nerazzurri bergamaschi"]):
+            return "images/stock/calciomercato_Atalanta.webp"
+        return "images/stock/calciomercato_generale.webp"
+
+    if any(k in text for k in ["inter", "nerazzurr", "chivu", "marotta", "lautaro"]):
+        return "images/stock/Inter_news.webp"
+    if any(k in text for k in ["juve", "juventus", "bianconer", "spalletti", "yildiz"]):
+        return "images/stock/juventus_news.webp"
+    if any(k in text for k in ["milan", "rossoner", "allegri", "leao", "san siro"]):
+        return "images/stock/milan_news.webp"
+    if any(k in text for k in ["napoli", "de laurentiis", "conte", "partenope"]):
+        return "images/stock/napoli_news.webp"
+    if any(k in text for k in ["roma", "gialloross", "trigoria", "gasperini"]):
+        return "images/stock/roma_news.webp"
+    if any(k in text for k in ["atalanta", "bergam"]):
+        return "images/stock/atalanta_news.webp"
+    if any(k in text for k in ["serie a", "scudetto", "campionato", "classifica"]):
+        return "images/stock/serieA_news.webp"
+    return "images/stock/calcio_news.webp"
 
 
 def clean_reworked_body(paragraphs):
@@ -292,7 +318,7 @@ def sync_rss_feeds(db, existing_urls, max_per_feed=6):
                     body_html = clean_reworked_body([p.get_text(" ", strip=True) for p in b_soup.find_all("p")]) or f"<p>{excerpt_text or title}</p>"
 
                 art_id = hashlib.md5(art_url.encode("utf-8")).hexdigest()[:12]
-                local_img = get_copyright_free_image(feed["slug"], art_id)
+                local_img = get_copyright_free_image(feed["slug"], art_id, title, body_html)
                 date_str = datetime.now().strftime("%d %b %Y, %H:%M")
 
                 new_item = {
