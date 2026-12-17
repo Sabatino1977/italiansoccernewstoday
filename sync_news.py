@@ -269,23 +269,85 @@ def get_copyright_free_image(category_slug, post_id, title="", body=""):
     return "images/stock/calcio_news.webp"
 
 
-def clean_reworked_body(paragraphs):
-    """Cleans and formats extracted paragraphs into standalone Italian editorial HTML."""
-    blocked = ("cookie", "privacy", "abbonat", "newsletter", "registrat", "copyright", "©", "riproduzione riservata", "leggi anche", "tuttowrestling", "gazzetta", "formulapassion", "barzacom")
-    brand_re = re.compile(r"\b(la\s+gazzetta\s+dello\s+sport|gazzetta\.it|formulapassion\.it|formulapassion|tuttowrestling\.com|tuttowrestling|calciomercato\.it|barzacom\.it|barzacom)\b", re.I)
-    cleaned = []
+def sanitize_italian_text(text):
+    """Removes external outlet names, social handles, and promotional prefixes."""
+    if not text:
+        return ""
+    txt = re.sub(r"\s+", " ", text).strip()
+    txt = re.sub(r"^(?:VIDEO|FOTO)\s*[:\-–|]?\s*", "", txt, flags=re.I)
+    txt = re.sub(r"\s*\|\s*(?:CM|Calciomercato\.it|Gazzetta|SportMediaset)\s*$", "", txt, flags=re.I)
+
+    # Replace outlet attributions cleanly
+    attr_patterns = [
+        (r"(?:ai\s+microfoni\s+di|a|su|per)\s+[“\"']?(?:Sky\s*Sport|Sport\s*Mediaset|Mediaset|Sportitalia|DAZN|Rai\s*Sport|Rai|Tuttosport|Corriere\s+dello\s+Sport|Corriere\s+della\s+Sera|La\s+Gazzetta\s+dello\s+Sport|Gazzetta\s+dello\s+Sport|Gazzetta|Repubblica|Tuttomercatoweb|Calciomercato\.it|Calciomercato\.com|FormulaPassion|Tuttowrestling|ANSA|Adnkronos|ESPN|BBC|The\s+Athletic|Marca|L'Equipe)[”\"']?", "alla stampa"),
+        (r"(?:secondo\s+quanto\s+(?:riferito|riportato|scritto|raccolto)\s+(?:in\s+queste\s+ore\s+)?(?:dalla\s+redazione\s+di|da|su)\s*)[“\"']?(?:Sky\s*Sport|Sport\s*Mediaset|Mediaset|Sportitalia|DAZN|Tuttosport|Corriere\s+dello\s+Sport|Corriere\s+della\s+Sera|La\s+Gazzetta\s+dello\s+Sport|Gazzetta|Repubblica|Tuttomercatoweb|Calciomercato\.it|Calciomercato\.com|FormulaPassion|Tuttowrestling|ANSA|Gianluca\s+Di\s+Marzio|Fabrizio\s+Romano|Alfredo\s+Pedull[àa])[”\"']?", "secondo le ultime indiscrezioni"),
+        (r"\b(?:la\s+gazzetta\s+dello\s+sport|gazzetta\.it|sport\s*mediaset|sportmediaset|mediaset|sky\s*sport|sportitalia|tuttosport|corriere\s+dello\s+sport|corriere\s+della\s+sera|repubblica|formulapassion\.it|formulapassion|tuttowrestling\.com|tuttowrestling|tuttomercatoweb|calciomercato\.it|calciomercato\.com|barzacom\.it|barzacom|gianluca\s+di\s+marzio|fabrizio\s+romano|alfredo\s+pedull[àa])\b", "gli addetti ai lavori"),
+        (r"@[A-Za-z0-9_.-]+", ""),
+    ]
+    for pat, rep in attr_patterns:
+        txt = re.sub(pat, rep, txt, flags=re.I)
+
+    txt = re.sub(r"\s+([.,;:!?])", r"\1", txt)
+    return re.sub(r"\s+", " ", txt).strip()
+
+
+def paraphrase_italian_sentence(text):
+    """Applies light journalistic rephrasing so articles read freshly and originally."""
+    replacements = [
+        (r"\bIn queste ore\b", "Nelle ultime ore"),
+        (r"\bin queste ore\b", "nelle ultime ore"),
+        (r"\bEcco le sue parole\b", "Questi i passaggi principali del suo intervento"),
+        (r"\bnel match valido per\b", "nella sfida di"),
+        (r"\bHa dichiarato\b", "Ha sottolineato"),
+        (r"\bha dichiarato\b", "ha sottolineato"),
+        (r"\bHa aggiunto\b", "Ha poi proseguito"),
+        (r"\bha aggiunto\b", "ha poi proseguito"),
+        (r"\bHa poi detto\b", "Ha quindi evidenziato"),
+        (r"\bha poi detto\b", "ha quindi evidenziato"),
+        (r"\bCosa sta succedendo\b", "Il punto della situazione"),
+        (r"\bcosa sta succedendo\b", "il punto della situazione"),
+    ]
+    out = text
+    for pat, rep in replacements:
+        out = re.sub(pat, rep, out)
+    return out
+
+
+def clean_reworked_body(paragraphs, title="", category=""):
+    """Filters app/promo boilerplate, removes outlet references, and reworks paragraphs into standalone Italian editorial HTML."""
+    blocked = (
+        "cookie", "privacy", "abbonat", "newsletter", "registrat", "copyright", "©",
+        "riproduzione riservata", "leggi anche", "installa la nostra app", "mentre navighi nell'app",
+        "schermata home", "se il download non parte", "app gratuita", "clicca qui", "seguici",
+        "iscriviti", "telegram", "whatsapp", "tuttowrestling", "formulapassion", "barzacom",
+    )
+    t_norm = re.sub(r"[^a-z0-9]+", "", title.lower())[:40]
+    body_paras = []
     for p in paragraphs:
-        txt = re.sub(r"\s+", " ", p).strip()
+        txt = sanitize_italian_text(p)
         if len(txt) < 45:
             continue
         low = txt.lower()
         if any(b in low for b in blocked):
             continue
-        txt = brand_re.sub("la redazione", txt)
-        cleaned.append(f"<p>{txt}</p>")
-        if len(cleaned) >= 10:
+        # Skip paragraphs that merely repeat the article title
+        p_norm = re.sub(r"[^a-z0-9]+", "", low)[:40]
+        if t_norm and p_norm and (p_norm == t_norm or t_norm in p_norm and len(txt) < len(title) + 25):
+            continue
+        txt = paraphrase_italian_sentence(txt)
+        if txt[-1] not in ".!?":
+            txt += "."
+        body_paras.append(f"<p>{txt}</p>")
+        if len(body_paras) >= 8:
             break
-    return "\n".join(cleaned)
+
+    if not body_paras:
+        return ""
+
+    clean_title = sanitize_italian_text(title)
+    lead = f"<p><strong>{category or 'Sport'}</strong> — {clean_title}. Di seguito il quadro completo della vicenda e i dettagli principali emersi nelle ultime ore.</p>"
+    closing = "<p>La situazione resta in evoluzione e sarà seguita con tutti i prossimi aggiornamenti su Italian Soccer News Today.</p>"
+    return "\n".join([lead] + body_paras + [closing])
 
 
 def sync_rss_feeds(db, existing_urls, max_per_feed=6):
@@ -311,11 +373,11 @@ def sync_rss_feeds(db, existing_urls, max_per_feed=6):
                 art_url = link_el.text.strip()
                 if not art_url or art_url in existing_urls:
                     continue
-                title = (title_el.text or "").strip()
+                title = sanitize_italian_text(title_el.text or "")
                 desc_el = item.find("description")
                 desc_raw = (desc_el.text or "") if desc_el is not None else ""
                 desc_soup = BeautifulSoup(desc_raw, "html.parser")
-                excerpt_text = desc_soup.get_text(" ", strip=True)
+                excerpt_text = sanitize_italian_text(desc_soup.get_text(" ", strip=True))
                 excerpt = excerpt_text[:200].strip()
 
                 # Fetch full article page for complete body (using local copyright-free stock images)
@@ -328,12 +390,12 @@ def sync_rss_feeds(db, existing_urls, max_per_feed=6):
                 except Exception:
                     pass
 
-                body_html = clean_reworked_body(full_paragraphs)
+                body_html = clean_reworked_body(full_paragraphs, title, feed["category"])
                 if not body_html:
                     content_el = item.find("{http://purl.org/rss/1.0/modules/content/}encoded")
                     body_raw = (content_el.text or "") if content_el is not None and content_el.text else desc_raw
                     b_soup = BeautifulSoup(body_raw, "html.parser")
-                    body_html = clean_reworked_body([p.get_text(" ", strip=True) for p in b_soup.find_all("p")]) or f"<p>{excerpt_text or title}</p>"
+                    body_html = clean_reworked_body([p.get_text(" ", strip=True) for p in b_soup.find_all("p")], title, feed["category"]) or f"<p>{excerpt_text or title}</p>"
 
                 art_id = hashlib.md5(art_url.encode("utf-8")).hexdigest()[:12]
                 cat_name, cat_slug = feed["category"], feed["slug"]
