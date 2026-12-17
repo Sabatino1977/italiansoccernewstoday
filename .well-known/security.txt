@@ -1,0 +1,4 @@
+Contact: mailto:info@italiansoccernewstoday.com
+Expires: 2027-12-31T23:59:59.000Z
+Preferred-Languages: it, en
+Canonical: https://italiansoccernewstoday.com/.well-known/security.txt
