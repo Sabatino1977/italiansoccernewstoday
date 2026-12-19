@@ -2,57 +2,267 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://italiansoccernewstoday.com/</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>always</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://italiansoccernewstoday.com/categories/inter.html</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>hourly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://italiansoccernewstoday.com/categories/milan.html</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>hourly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://italiansoccernewstoday.com/categories/juventus.html</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>hourly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://italiansoccernewstoday.com/categories/transfer-market.html</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>hourly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://italiansoccernewstoday.com/categories/italian-football.html</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>hourly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://italiansoccernewstoday.com/categories/world-football.html</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>hourly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://italiansoccernewstoday.com/categories/formula1.html</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>hourly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://italiansoccernewstoday.com/categories/wwe.html</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>hourly</changefreq>
     <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/fe9430ba0e6d.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/dc325dc9889f.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/69ec07a915c2.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/e48aae4a2eac.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/b4d553304880.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/b5c0c797d1b3.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/0643c3c9bac2.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/d3cb9d324a7f.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/bb3d0b0c0019.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/8e14ffeccabd.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/9f26c6716683.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/608ef7593ba4.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/6cec80803b3d.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/1ebd67c8605e.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/6fd9557f6273.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/05b9a4530925.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/cf7035d01ffc.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/da137b066e3e.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/f1889c01d3ad.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/fc058fed8080.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/6a8fd10049ed.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/872ad67468a3.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/9008dff063f6.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/bccb744f7989.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/48f46f397a63.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/a1edf0e8bc09.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/9741234cad26.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/63d74738da5e.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/7e3da2704c77.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/2f5c5ee220d4.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/f42831ed6b84.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/90537866b405.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/a05cb090915d.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/52838547638d.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://italiansoccernewstoday.com/news/373b37608811.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.7</priority>
   </url>
   <url>
     <loc>https://italiansoccernewstoday.com/news/6843a471ff65.html</loc>
